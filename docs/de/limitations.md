@@ -5,8 +5,8 @@ Was Loglem nicht kann oder nicht verspricht.
 ## Plattformen
 
 - Linux und macOS. Der Dienst ist systemd (Linux) oder launchd (macOS). Signierte Updates: nur Linux.
-- Windows: Der Code ist portabel geschrieben, wurde aber nicht kompiliert oder getestet.
-- Es gibt noch keine veröffentlichte Version.
+- Windows 11 Pro x64: Erfassung, Suche, Webseite, Sicherung und Podman-Container funktionieren mit `loglem serve`; alle 93 Bibliothekstests bestehen. Es gibt keinen Dienst (nutzen Sie `loglem serve`), kein Journal und keine signierten Updates. [Testergebnisse unter Windows (Englisch)](../performance.md#windows-11-pro-x64)
+- Versionen werden bei jeder Änderung automatisch gebaut und sind experimentell. Das Windows-Installationsprogramm ist nicht signiert (SmartScreen kann warnen), und es gibt kein macOS-Paket: Bauen Sie es lokal.
 - In einem Container liest Loglem nur die Logdateien, die Sie einbinden. Podman, Docker, Kubernetes und das Journal des Hosts brauchen Loglem auf dem Host.
 
 ## Was es liest
@@ -39,4 +39,6 @@ Getestet auf macOS mit Podman, journald (in einem Linux-Container), Caddy, Chrom
 
 Getestet auf einem echten Linux (Linux Mint 22.3, systemd 255, glibc 2.39, x86_64): journald, Podman 4.9 (journald- und Datei-Treiber, neu erstellte und entfernte Container), logrotate (`create`, `delaycompress`, `dateext`, `copytruncate`), Caddy 2.11 mit eigener Rotation, der systemd-Dienst (Installation, Neustart nach `kill -9`, sauberer Neustart, `check`, Deinstallation), Sicherung, Prüfung und Wiederherstellung. Details und Zahlen: [performance.md](performance.md).
 
-Nie getestet auf: einem echten Kubernetes-Cluster, Docker, Nginx und Apache, ARM64, einem echten Neustart der Maschine und einem Update aus einer veröffentlichten Version.
+Getestet auf Windows 11 Pro x64 (Build 26300): Dateiquellen mit Rotation und `.gz`, Ordner, Podman-Container mit Nginx und Apache (über eine Weiterleitung zu Podman in WSL), Suche, Statistik, Live-Ansicht, die Webseite in Edge, Alarme, Sicherung und Wiederherstellung, Löschen auch aus den Originaldateien, Beenden mit Strg+C. Details, Zahlen und gefundene Probleme: [performance.md](../performance.md#windows-11-pro-x64).
+
+Nie getestet auf: einem echten Kubernetes-Cluster, Docker, Nginx und Apache auf einem Host (nur in Podman-Containern getestet), ARM64, einem echten Neustart der Maschine und einem Update aus einer veröffentlichten Version.

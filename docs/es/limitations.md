@@ -5,8 +5,8 @@ Lo que Loglem no hace, o no promete.
 ## Plataformas
 
 - Linux y macOS. El servicio es systemd (Linux) o launchd (macOS). Actualizaciones firmadas: solo Linux.
-- Windows: el código está escrito para ser portable, pero no se ha compilado ni probado.
-- Todavía no hay una versión publicada.
+- Windows 11 Pro x64: la recogida, la búsqueda, la página web, la copia y los contenedores Podman funcionan con `loglem serve`; pasan las 93 pruebas de la biblioteca. No hay servicio (usa `loglem serve`), ni journal, ni actualizaciones firmadas. [Resultados en Windows (inglés)](../performance.md#windows-11-pro-x64)
+- Las versiones se construyen automáticamente en cada cambio y son experimentales. El instalador de Windows no está firmado (SmartScreen puede avisarte) y no hay paquete para macOS: compílalo en local.
 - En un contenedor, Loglem lee solo los archivos de registro que montas. Podman, Docker, Kubernetes y el journal del anfitrión necesitan Loglem en el anfitrión.
 
 ## Qué lee
@@ -39,4 +39,6 @@ Probado en macOS con Podman, journald (en un contenedor Linux), Caddy, Chrome y 
 
 Probado en un Linux real (Linux Mint 22.3, systemd 255, glibc 2.39, x86_64): journald, Podman 4.9 (drivers journald y de archivo, contenedores recreados y eliminados), logrotate (`create`, `delaycompress`, `dateext`, `copytruncate`), Caddy 2.11 con su propia rotación, el servicio systemd (instalación, reinicio tras `kill -9`, reinicio limpio, `check`, desinstalación), copia, verificación y restauración. Detalles y cifras: [performance.md](performance.md).
 
-Nunca probado en: un clúster Kubernetes real, Docker, Nginx y Apache, ARM64, un reinicio real de la máquina y una actualización desde una versión publicada.
+Probado en Windows 11 Pro x64 (compilación 26300): fuentes de archivo con rotación y `.gz`, carpetas, contenedores Podman con Nginx y Apache (mediante un reenvío a Podman en WSL), búsqueda, estadísticas, directo, la página web en Edge, alarmas, copia y restauración, borrado también de los archivos originales, parada con Ctrl+C. Detalles, cifras y problemas encontrados: [performance.md](../performance.md#windows-11-pro-x64).
+
+Nunca probado en: un clúster Kubernetes real, Docker, Nginx y Apache instalados en un anfitrión (solo probados en contenedores Podman), ARM64, un reinicio real de la máquina y una actualización desde una versión publicada.

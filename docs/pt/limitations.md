@@ -5,8 +5,8 @@ O que o Loglem não faz, ou não promete.
 ## Plataformas
 
 - Linux e macOS. O serviço é systemd (Linux) ou launchd (macOS). Atualizações assinadas: só Linux.
-- Windows: o código está escrito para ser portável, mas não foi compilado nem testado.
-- Ainda não há versão publicada.
+- Windows 11 Pro x64: a recolha, a pesquisa, a página web, a cópia e os contentores Podman funcionam com `loglem serve`; passam os 93 testes da biblioteca. Não há serviço (use `loglem serve`), journal nem atualizações assinadas. [Resultados no Windows (em inglês)](../performance.md#windows-11-pro-x64)
+- As versões são construídas automaticamente a cada alteração e são experimentais. O instalador do Windows não está assinado (o SmartScreen pode avisar) e não há pacote para macOS: compile-o localmente.
 - Num contentor, o Loglem lê só os ficheiros de log que montar. Podman, Docker, Kubernetes e o journal do anfitrião precisam do Loglem no anfitrião.
 
 ## O que lê
@@ -39,4 +39,6 @@ Testado no macOS com Podman, journald (num contentor Linux), Caddy, Chrome e uma
 
 Testado num Linux real (Linux Mint 22.3, systemd 255, glibc 2.39, x86_64): journald, Podman 4.9 (drivers journald e de ficheiro, contentores recriados e removidos), logrotate (`create`, `delaycompress`, `dateext`, `copytruncate`), Caddy 2.11 com a sua própria rotação, o serviço systemd (instalação, reinício após `kill -9`, reinício limpo, `check`, desinstalação), cópia, verificação e restauro. Detalhes e números: [performance.md](performance.md).
 
-Nunca testado em: um cluster Kubernetes real, Docker, Nginx e Apache, ARM64, um reinício real da máquina e uma atualização a partir de uma versão publicada.
+Testado no Windows 11 Pro x64 (compilação 26300): fontes de ficheiro com rotação e `.gz`, pastas, contentores Podman com Nginx e Apache (através de um reencaminhamento para o Podman no WSL), pesquisa, estatísticas, direto, a página web no Edge, alarmes, cópia e restauro, apagar também dos ficheiros originais, paragem com Ctrl+C. Detalhes, números e problemas encontrados: [performance.md](../performance.md#windows-11-pro-x64).
+
+Nunca testado em: um cluster Kubernetes real, Docker, Nginx e Apache instalados num anfitrião (só testados em contentores Podman), ARM64, um reinício real da máquina e uma atualização a partir de uma versão publicada.

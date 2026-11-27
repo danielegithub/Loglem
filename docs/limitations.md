@@ -5,8 +5,8 @@ What Loglem does not do, or does not promise.
 ## Platforms
 
 - Linux and macOS. The service is systemd (Linux) or launchd (macOS). Signed updates: Linux only.
-- Windows: the code is written to be portable, but it has not been built or tested.
-- No release is published yet.
+- Windows 11 Pro x64: collection, search, the web page, backup, and Podman containers work with `loglem serve`; all 93 library tests pass. There is no service (use `loglem serve`), no journal and no signed updates. [Windows test results](performance.md#windows-11-pro-x64)
+- Releases are built automatically at every change and are experimental. The Windows installer is not signed (SmartScreen may warn you) and there is no macOS package: build it locally.
 - In a container, Loglem reads only the log files you mount. Podman, Docker, Kubernetes and the host journal need Loglem on the host.
 
 ## What it reads
@@ -39,4 +39,6 @@ Tested on macOS with real Podman, journald (in a Linux container), Caddy, Chrome
 
 Tested on real Linux (Linux Mint 22.3, systemd 255, glibc 2.39, x86_64): journald, Podman 4.9 (journald and file drivers, recreated and removed containers), logrotate (`create`, `delaycompress`, `dateext`, `copytruncate`), Caddy 2.11 with its own rotation, the systemd service (install, restart after `kill -9`, clean restart, `check`, uninstall), backup, verification and restore. Details and numbers: [performance.md](performance.md).
 
-Never tested on: a real Kubernetes cluster, Docker, Nginx and Apache, ARM64, a real reboot of the machine, and an update from a published release.
+Tested on Windows 11 Pro x64 (build 26300): file sources with rotation and `.gz`, folders, Podman containers with Nginx and Apache (through a forwarder to Podman in WSL), search, statistics, live view, the web page in Edge, alerts, backup and restore, erase also from original files, stop with Ctrl+C. Details, numbers and problems found: [performance.md](performance.md#windows-11-pro-x64).
+
+Never tested on: a real Kubernetes cluster, Docker, Nginx and Apache installed on a host (they were tested only in Podman containers), ARM64, a real reboot of the machine, and an update from a published release.

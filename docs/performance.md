@@ -123,3 +123,38 @@ Search on the whole-journal archive (566,000 entries, 100 results):
 
 Space: the whole-journal archive takes 49 MB, against 586 MB for the journal itself. Archives created by the previous version (137.9 MB for the same 566,000 entries) are brought to the new format on first open: 3.6 s, no line lost, 49 MB. After the migration deduplication still works (no duplicate lines on a new collection) and expiry removes keys and lines together (75,929 lines and 75,929 keys after a 30-day expiry, SQLite integrity `ok`).
 
+## Windows 11 Pro x64
+
+Tested on 27 November 2026 at commit `6137d3c` and the changes that followed it, on Windows 11 Pro build 26300 with Rust 1.100.0 (`x86_64-pc-windows-msvc`). Data and log folders had spaces in their paths. The results come from running the release build. Two names for the same file (hard links) count as one file.
+
+### What works
+
+| Area | Result |
+|---|---|
+| Build and tests | `cargo build --release --locked` and `loglem self-check` pass (executable, SQLite schema, 17 recipes). `cargo test --release --locked`: all 93 library tests pass. `--help` works for every command. |
+| File sources | One file with rotated copies, a folder, CRLF lines, rotation by renaming to `*.1` or `*.old`, and a rotated `.gz` file: every line is stored once, also after repeated collections. |
+| Original files | Removing rotated files after a verified archive, `archive-completed --remove` and `erase --originals` (the file is rewritten without the lines) work. Files changed less than 24 hours ago are skipped, as designed. |
+| Search and reading | `search` (text, case, severity, IP, status code, `--json`), `stats`, `advice`, `tail` (live), `status`, `check`, `diagnostics`, `discover`. |
+| Sites and sources | `site add / list / show / rename / copies / duplicates`, `source add-file / add-folder / add-podman / list / set / rename / pause / resume / remove / assign-site / configure`. |
+| Data | `backup`, `backup-verify`, `restore` (also `--replace`), `config export / import / poll / web-port`, `prune`, `export`, `erase`, `audit`, `privacy set / report`, `proof enable / disable`. |
+| Alerts | Pattern, size and free-space rules, the automatic check, email settings (save, show, off) and the notification command, also with quotes and a path with spaces. |
+| Access | `access user-add / user-list / user-remove / address / proxy`. |
+| Web page | `serve` collects and serves. The page and its scripts return HTTP 200, the API answers 403 without the token and 200 with it, and new lines reach the live view and `tail` within the polling time. In Microsoft Edge the page loads without script errors and lists every source. |
+| Stopping | Ctrl+C prints "last read of every source" and exits. A line written just before was archived. |
+
+**Podman, Nginx and Apache.** This computer had no `podman.exe`: Podman lived in a WSL machine. A small `podman.exe` forwarded every argument to Podman inside that machine, so the test covers how Loglem uses `ps`, `inspect` and `logs`, not Podman for Windows itself. With `nginx:alpine` and `httpd:2.4-alpine` (log driver `k8s-file`), `podman-list`, `source add-podman`, `collect`, search with filters and statistics worked, Nginx lines were recognised as access lines, and a second collection added only the new lines. A recreated container with the same name is reported with a clear message. With the default `journald` driver of that machine `podman logs` is empty, so Loglem reads nothing.
+
+### Not available or not tested
+
+- Service: `loglem service ...` answers that it exists only on Linux and macOS. On Windows run `loglem serve`.
+- Journal (no `journalctl`), Docker (not installed), Kubernetes (`kubectl` present, no cluster) and `logrotate` (does not exist on Windows): not tested.
+- Updates: `update status`, `check` and `configure` answer correctly. Installing an update was not tested; signed updates are Linux only.
+- Terminal menu and guided `loglem add`: without a terminal they refuse with a clear message. They were not tried in an interactive terminal.
+- Proof mode: enabling and disabling work. A day is sealed only after it ends in UTC, so checking a sealed day was not tried.
+- Email: the settings are saved; no email was sent.
+- Windows on ARM64 and Windows Server.
+
+### Known problems
+
+- Paths shown by `status`, `source list` and `serve` start with `\\?\`. Cosmetic.
+- On Windows Loglem identifies a file that is still growing by its creation time and size, so every read of a file that grew goes through the check for a copy of an already archived file. In the tests no line was stored twice. The speed on large files was not measured.

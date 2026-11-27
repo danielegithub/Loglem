@@ -5,8 +5,8 @@ Ce que Loglem ne fait pas, ou ne promet pas.
 ## Plateformes
 
 - Linux et macOS. Le service est systemd (Linux) ou launchd (macOS). Mises à jour signées : Linux seulement.
-- Windows : le code est écrit pour être portable, mais n'a été ni compilé ni testé.
-- Aucune version n'est encore publiée.
+- Windows 11 Pro x64 : la collecte, la recherche, la page web, la sauvegarde et les conteneurs Podman fonctionnent avec `loglem serve` ; les 93 tests de la bibliothèque passent. Il n'y a ni service (utilisez `loglem serve`), ni journal, ni mises à jour signées. [Résultats sous Windows (en anglais)](../performance.md#windows-11-pro-x64)
+- Les versions sont construites automatiquement à chaque modification et sont expérimentales. L'installateur Windows n'est pas signé (SmartScreen peut vous avertir) et il n'y a pas de paquet macOS : compilez-le en local.
 - Dans un conteneur, Loglem lit seulement les fichiers de journal que vous montez. Podman, Docker, Kubernetes et le journal de l'hôte demandent Loglem sur l'hôte.
 
 ## Ce qu'il lit
@@ -39,4 +39,6 @@ Testé sur macOS avec Podman, journald (dans un conteneur Linux), Caddy, Chrome 
 
 Testé sur un vrai Linux (Linux Mint 22.3, systemd 255, glibc 2.39, x86_64) : journald, Podman 4.9 (pilotes journald et fichier, conteneurs recréés et supprimés), logrotate (`create`, `delaycompress`, `dateext`, `copytruncate`), Caddy 2.11 avec sa propre rotation, le service systemd (installation, redémarrage après `kill -9`, redémarrage propre, `check`, désinstallation), sauvegarde, vérification et restauration. Détails et chiffres : [performance.md](performance.md).
 
-Jamais testé sur : un vrai cluster Kubernetes, Docker, Nginx et Apache, ARM64, un vrai redémarrage de la machine et une mise à jour depuis une version publiée.
+Testé sur Windows 11 Pro x64 (build 26300) : sources de fichiers avec rotation et `.gz`, dossiers, conteneurs Podman avec Nginx et Apache (via un relais vers Podman dans WSL), recherche, statistiques, direct, la page web dans Edge, alertes, sauvegarde et restauration, effacement aussi dans les fichiers d'origine, arrêt avec Ctrl+C. Détails, chiffres et problèmes trouvés : [performance.md](../performance.md#windows-11-pro-x64).
+
+Jamais testé sur : un vrai cluster Kubernetes, Docker, Nginx et Apache installés sur un hôte (testés seulement dans des conteneurs Podman), ARM64, un vrai redémarrage de la machine et une mise à jour depuis une version publiée.

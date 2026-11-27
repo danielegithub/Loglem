@@ -6,7 +6,7 @@
 
 Loglem reads your logs, copies them into a searchable archive, and deletes the copies when the time you chose has passed. You use a web page or a terminal menu. No configuration files.
 
-> **Status: under development (beta).** It works and is tested on macOS. On Linux it was tested with journald, Podman, logrotate, Caddy and the systemd service. There is no published release yet. See [Limitations](docs/limitations.md).
+> **Status: under development (beta).** It works and is tested on macOS. On Linux it was tested with journald, Podman, logrotate, Caddy and the systemd service. Releases are published automatically and are experimental. See [Limitations](docs/limitations.md).
 >
 > - **Before you use it.** Try it first on a test machine and make a backup.
 > - **Deleting files.** Turning it on cannot be undone. Because Loglem is still being tested, try its features on a test machine, or think carefully before you turn deletion on.
@@ -80,32 +80,55 @@ The terminal menu and the web page use Italian labels. More in [Using Loglem](do
 
 ## Install
 
-When a release is published, download the package for your machine from the **Releases** tab:
+> **Beta software.** Loglem is provided "as is", without warranty of any kind. You use it at your own risk: the authors accept no responsibility for data loss or damage. Try it on a test machine and make a backup first.
 
-| Machine | Package suffix |
+Download the file for your system from the **Releases** tab. A new release is published automatically at every change, so the newest one is at the top.
+
+| System | File |
 |---|---|
-| Linux Intel/AMD 64-bit | `x86_64-unknown-linux-gnu.tar.gz` |
-| Linux ARM64 | `aarch64-unknown-linux-gnu.tar.gz` |
+| Windows 10/11, 64-bit | `Loglem-Setup-<version>-x64.exe` (classic installer) |
+| Debian, Ubuntu and derivatives | `loglem_<version>_amd64.deb` or `loglem_<version>_arm64.deb` |
+| Fedora, RHEL, Rocky, openSUSE and derivatives | `loglem-<version>-1.x86_64.rpm` or `loglem-<version>-1.aarch64.rpm` |
+| Other Linux | `loglem-<version>-x86_64-unknown-linux-gnu.tar.gz` or `…-aarch64-unknown-linux-gnu.tar.gz` |
+| macOS | No download: [build it on your Mac](#macos-build-it-on-your-mac) |
 
-Packages need glibc 2.39 or later (for example Ubuntu 24.04). Updates, timestamps and `loglem tail --server` use the system `curl` command.
+Linux packages need glibc 2.34 or later (Debian 12, Ubuntu 22.04, RHEL 9 or newer). Updates, timestamps and `loglem tail --server` use the system `curl` command.
 
-Check the signature with the publisher's public key (`release-public.pem`), obtained through an independent channel:
+**Debian, Ubuntu, Fedora, RHEL.**
 
 ```sh
-openssl pkeyutl -verify -pubin -inkey release-public.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
+sudo apt install ./loglem_<version>_amd64.deb       # Debian, Ubuntu
+sudo dnf install ./loglem-<version>-1.x86_64.rpm    # Fedora, RHEL, Rocky
+```
+
+**Other Linux.** Extract the `.tar.gz`, then run `sh install.sh`. Everything lives in `~/Loglem`: the program and a `data/` folder. The installer does not start any service.
+
+**Windows.** Run the setup and follow the wizard. It can add `loglem` to the `PATH` and creates Start menu entries. The installer is not signed with a paid certificate, so Windows SmartScreen may show "Windows protected your PC": choose **More info**, then **Run anyway**. The service command exists only on Linux and macOS; on Windows use `loglem serve`.
+
+**Check the download (optional).** `SHA256SUMS` lists the checksum of every file. If the release has `SHA256SUMS.sig`, check it with the publisher's public key (`release-public.pem`), obtained through an independent channel:
+
+```sh
 sha256sum --check --ignore-missing SHA256SUMS
+openssl pkeyutl -verify -pubin -inkey release-public.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
 ```
 
-Then install:
+### macOS: build it on your Mac
+
+There is no ready-made macOS package. Apple lets a downloaded program run without warnings only if the developer signs and notarizes it with a paid Apple Developer account, and Loglem is a free project without one. A program you build yourself on your Mac is not blocked.
+
+You need the Xcode command line tools, Rust and Git (about 10 minutes the first time):
 
 ```sh
-tar xzf loglem-*.tar.gz
-cd loglem-*
-sh install.sh
-~/Loglem/loglem
+xcode-select --install
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+git clone https://github.com/danielegithub/Loglem.git
+cd Loglem
+cargo build --release
+sudo install -m 755 target/release/loglem /usr/local/bin/loglem
+loglem self-check
 ```
 
-Everything lives in `~/Loglem`: the program and a `data/` folder. The installer does not start any service. To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Then run `loglem`. To keep it running after you close the terminal, use `loglem service install --start` (launchd). To update, run `git pull` and the last three commands again. To build it for other systems, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **In a container.** Build it with `podman build -t loglem -f Containerfile .` and run it with a folder of logs mounted. See [Using Loglem](docs/usage.md#11-in-a-container).
 

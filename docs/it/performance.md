@@ -123,3 +123,38 @@ Ricerca sull’archivio dell’intero journal (566.000 voci, 100 risultati):
 
 Spazio: l’archivio dell’intero journal occupa 49 MB, contro i 586 MB del journal. Gli archivi creati con la versione precedente (137,9 MB per le stesse 566.000 voci) si portano al nuovo formato alla prima apertura: 3,6 s, nessuna riga persa, 49 MB. Dopo la migrazione la deduplicazione resta attiva (nessuna riga doppia in una nuova raccolta) e la scadenza elimina chiavi e righe insieme (75.929 righe e 75.929 chiavi dopo una scadenza a 30 giorni, integrità SQLite `ok`).
 
+## Windows 11 Pro x64
+
+Prove eseguite il 27 novembre 2026 sul commit `6137d3c` e sulle modifiche successive, con Windows 11 Pro build 26300 e Rust 1.100.0 (`x86_64-pc-windows-msvc`). Le cartelle dei dati e dei log avevano spazi nel percorso. I risultati vengono dall'esecuzione della release. Due nomi per lo stesso file (hard link) contano come un solo file.
+
+### Cosa funziona
+
+| Area | Risultato |
+|---|---|
+| Compilazione e test | `cargo build --release --locked` e `loglem self-check` passano (eseguibile, schema SQLite, 17 ricette). `cargo test --release --locked`: tutti i 93 test di libreria superati. `--help` funziona per ogni comando. |
+| Sorgenti da file | Un file con le copie ruotate, una cartella, righe CRLF, rotazione rinominando in `*.1` o `*.old` e un file ruotato `.gz`: ogni riga è salvata una sola volta, anche dopo raccolte ripetute. |
+| File originali | La rimozione dei file ruotati dopo un'archiviazione verificata, `archive-completed --remove` e `erase --originals` (il file viene riscritto senza le righe) funzionano. I file modificati da meno di 24 ore vengono saltati, come previsto. |
+| Ricerca e lettura | `search` (testo, maiuscole, gravità, IP, codice, `--json`), `stats`, `advice`, `tail` (diretta), `status`, `check`, `diagnostics`, `discover`. |
+| Siti e sorgenti | `site add / list / show / rename / copies / duplicates`, `source add-file / add-folder / add-podman / list / set / rename / pause / resume / remove / assign-site / configure`. |
+| Dati | `backup`, `backup-verify`, `restore` (anche `--replace`), `config export / import / poll / web-port`, `prune`, `export`, `erase`, `audit`, `privacy set / report`, `proof enable / disable`. |
+| Allarmi | Regole su testo, dimensione e spazio libero, il controllo automatico, le impostazioni della mail (salva, mostra, spegni) e il comando di notifica, anche con virgolette e un percorso con spazi. |
+| Accesso | `access user-add / user-list / user-remove / address / proxy`. |
+| Pagina web | `serve` raccoglie e serve la pagina. La pagina e i suoi script rispondono HTTP 200, l'API risponde 403 senza token e 200 con il token, e le righe nuove arrivano nella diretta e in `tail` entro il tempo di lettura. In Microsoft Edge la pagina si carica senza errori di script e mostra tutte le sorgenti. |
+| Arresto | Ctrl+C scrive «ultima lettura di tutte le sorgenti» ed esce. Una riga scritta poco prima è stata archiviata. |
+
+**Podman, Nginx e Apache.** Su questo computer non c'era `podman.exe`: Podman era in una macchina WSL. Un piccolo `podman.exe` inoltrava ogni argomento a Podman dentro quella macchina, quindi la prova riguarda come Loglem usa `ps`, `inspect` e `logs`, non Podman per Windows. Con `nginx:alpine` e `httpd:2.4-alpine` (driver di log `k8s-file`) hanno funzionato `podman-list`, `source add-podman`, `collect`, la ricerca con i filtri e le statistiche; le righe di Nginx sono state riconosciute come righe di accesso e una seconda raccolta ha aggiunto solo le righe nuove. Un container ricreato con lo stesso nome viene segnalato con un messaggio chiaro. Con il driver `journald` predefinito di quella macchina `podman logs` è vuoto, quindi Loglem non legge nulla.
+
+### Non disponibile o non provato
+
+- Servizio: `loglem service ...` risponde che esiste solo su Linux e macOS. Su Windows si usa `loglem serve`.
+- Journal (manca `journalctl`), Docker (non installato), Kubernetes (`kubectl` presente, nessun cluster) e `logrotate` (non esiste su Windows): non provati.
+- Aggiornamenti: `update status`, `check` e `configure` rispondono correttamente. L'installazione di un aggiornamento non è stata provata; gli aggiornamenti firmati sono solo per Linux.
+- Menu da terminale e `loglem add` guidato: senza terminale rifiutano con un messaggio chiaro. Non sono stati provati in un terminale interattivo.
+- Modalità prova: attivarla e disattivarla funziona. Un giorno si sigilla solo dopo la fine del giorno in UTC, quindi la verifica di un giorno sigillato non è stata provata.
+- Mail: le impostazioni si salvano; non è stata inviata nessuna mail.
+- Windows su ARM64 e Windows Server.
+
+### Problemi noti
+
+- I percorsi mostrati da `status`, `source list` e `serve` iniziano con `\\?\`. Estetico.
+- Su Windows Loglem riconosce un file che sta ancora crescendo dalla data di creazione e dalla dimensione, quindi ogni lettura di un file cresciuto passa dal controllo della copia di un file già archiviato. Nelle prove nessuna riga è stata salvata due volte. La velocità sui file grandi non è stata misurata.

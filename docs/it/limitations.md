@@ -5,8 +5,8 @@ Cosa Loglem non fa, o non promette.
 ## Piattaforme
 
 - Linux e macOS. Il servizio è systemd (Linux) o launchd (macOS). Aggiornamenti firmati: solo Linux.
-- Windows: il codice è scritto per essere portabile, ma non è stato compilato né provato.
-- Non c'è ancora una versione pubblicata.
+- Windows 11 Pro x64: raccolta, ricerca, pagina web, backup e container Podman funzionano con `loglem serve`; tutti i 93 test di libreria passano. Non ci sono servizio (si usa `loglem serve`), journal e aggiornamenti firmati. [Prove su Windows](performance.md#windows-11-pro-x64)
+- Le versioni vengono costruite da sole a ogni modifica e sono sperimentali. L'installatore di Windows non è firmato (SmartScreen può avvisarti) e non c'è un pacchetto per macOS: compilalo in locale.
 - In un container Loglem legge solo i file di log che monti. Podman, Docker, Kubernetes e il journal dell'host richiedono Loglem sull'host.
 
 ## Cosa legge
@@ -39,4 +39,6 @@ Provato su macOS con Podman, journald (in un container Linux), Caddy, Chrome e u
 
 Provato su un vero Linux (Linux Mint 22.3, systemd 255, glibc 2.39, x86_64): journald, Podman 4.9 (driver journald e a file, container ricreati e rimossi), logrotate (`create`, `delaycompress`, `dateext`, `copytruncate`), Caddy 2.11 con la sua rotazione, il servizio systemd (installazione, riavvio dopo `kill -9`, riavvio pulito, `check`, disinstallazione), backup, verifica e ripristino. Dettagli e numeri: [performance.md](performance.md).
 
-Mai provato su: Kubernetes vero, Docker, Nginx e Apache, ARM64, riavvio vero della macchina, aggiornamento da una versione pubblicata.
+Provato su Windows 11 Pro x64 (build 26300): sorgenti da file con rotazione e `.gz`, cartelle, container Podman con Nginx e Apache (tramite un inoltro verso Podman in WSL), ricerca, statistiche, diretta, pagina web in Edge, allarmi, backup e ripristino, cancellazione anche dai file originali, arresto con Ctrl+C. Dettagli, numeri e problemi trovati: [performance.md](performance.md#windows-11-pro-x64).
+
+Mai provato su: Kubernetes vero, Docker, Nginx e Apache installati su un host (provati solo in container Podman), ARM64, riavvio vero della macchina, aggiornamento da una versione pubblicata.
