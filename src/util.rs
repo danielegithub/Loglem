@@ -82,8 +82,21 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
 pub struct Lock {
     _file: File,
 }
+/// Quanto si aspetta il lock della configurazione prima di arrendersi. Le modifiche durano
+/// millisecondi: un'attesa breve evita errori quando due operazioni si incrociano.
+pub const CONFIG_LOCK_PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
+
 impl Lock {
+    /// Prende il lock subito, o fallisce. Serve anche a sapere se un altro processo lo tiene
+    /// (per esempio il servizio acceso), quindi non aspetta.
     pub fn acquire(path: &Path) -> Result<Self> {
+        Self::acquire_waiting(path, std::time::Duration::ZERO)
+    }
+
+    /// Come `acquire`, ma se il lock è occupato riprova per al massimo `patience`. Un lock
+    /// può restare occupato per un istante anche quando nessuno lo usa davvero: un processo
+    /// avviato in quel momento eredita il file aperto finché non parte il programma nuovo.
+    pub fn acquire_waiting(path: &Path, patience: std::time::Duration) -> Result<Self> {
         let mut opts = OpenOptions::new();
         opts.read(true).write(true).create(true).truncate(false);
         #[cfg(unix)]
@@ -92,9 +105,20 @@ impl Lock {
             opts.mode(0o600);
         }
         let file = opts.open(path)?;
-        file.try_lock_exclusive()
-            .with_context(|| format!("Another operation is using {}", path.display()))?;
-        Ok(Self { _file: file })
+        let contended = fs2::lock_contended_error().raw_os_error();
+        let start = std::time::Instant::now();
+        loop {
+            match file.try_lock_exclusive() {
+                Ok(()) => return Ok(Self { _file: file }),
+                Err(error) if error.raw_os_error() == contended && start.elapsed() < patience => {
+                    std::thread::sleep(std::time::Duration::from_millis(20))
+                }
+                Err(error) => {
+                    return Err(error)
+                        .with_context(|| format!("Another operation is using {}", path.display()))
+                }
+            }
+        }
     }
 }
 
@@ -265,4 +289,28 @@ pub fn windows_file_id(path: &Path) -> Option<String> {
         "{:x}:{:x}{:08x}",
         info.volume_serial, info.index_high, info.index_low
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn a_busy_lock_fails_at_once_or_is_waited_for() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("config.lock");
+        let held = Lock::acquire(&path)?;
+        // Occupato: senza attesa fallisce subito, con un'attesa breve anche.
+        assert!(Lock::acquire(&path).is_err());
+        assert!(Lock::acquire_waiting(&path, Duration::from_millis(60)).is_err());
+        // Si libera mentre si aspetta: il lock arriva.
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            drop(held);
+        });
+        Lock::acquire_waiting(&path, Duration::from_secs(5))?;
+        release.join().unwrap();
+        Ok(())
+    }
 }

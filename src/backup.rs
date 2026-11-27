@@ -67,7 +67,8 @@ pub(crate) fn create_locked(dir: &Path, target: &Path, classes_only: bool) -> Re
 
 fn write_snapshot(dir: &Path, target: &Path, classes_only: bool) -> Result<String> {
     // Blocca le scritture durante la copia coordinata di SQLite, catena e marche.
-    let _config_lock = util::Lock::acquire(&dir.join("config.lock"))?;
+    let _config_lock =
+        util::Lock::acquire_waiting(&dir.join("config.lock"), util::CONFIG_LOCK_PATIENCE)?;
     let mut cfg = config::load_locked(dir, &_config_lock)?;
     if classes_only {
         cfg.sources.retain(|s| {

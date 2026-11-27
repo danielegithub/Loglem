@@ -1,6 +1,6 @@
 use crate::{
     model::{Config, Input, Retention, Site, Source, SERVER_SITE},
-    util::{atomic_write, private_dir, Lock},
+    util::{atomic_write, private_dir, Lock, CONFIG_LOCK_PATIENCE},
 };
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::Value;
@@ -339,7 +339,7 @@ pub fn load(dir: &Path) -> Result<Config> {
         version: u32,
     }
     if serde_json::from_slice::<Version>(&bytes)?.version == 1 {
-        let lock = Lock::acquire(&dir.join("config.lock"))?;
+        let lock = Lock::acquire_waiting(&dir.join("config.lock"), CONFIG_LOCK_PATIENCE)?;
         return load_locked(dir, &lock);
     }
     let config: Config = serde_json::from_slice(&bytes).context("Cannot read config.json")?;
@@ -349,7 +349,7 @@ pub fn load(dir: &Path) -> Result<Config> {
 
 pub fn edit<T>(dir: &Path, change: impl FnOnce(&mut Config) -> Result<T>) -> Result<T> {
     private_dir(dir)?;
-    let lock = Lock::acquire(&dir.join("config.lock"))?;
+    let lock = Lock::acquire_waiting(&dir.join("config.lock"), CONFIG_LOCK_PATIENCE)?;
     let mut config = load_locked(dir, &lock)?;
     let previous_archives = config
         .sources
