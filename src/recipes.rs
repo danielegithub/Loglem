@@ -340,6 +340,9 @@ pub struct Machine {
     pub processes: HashSet<String>,
     pub containers: Vec<crate::sources::podman::Listed>,
     pub units: HashSet<String>,
+    /// Non cercare i file di configurazione dei programmi su questo computer: serve ai test,
+    /// perché il risultato non deve dipendere da cosa è installato dove girano.
+    pub without_configs: bool,
 }
 
 impl Machine {
@@ -352,6 +355,7 @@ impl Machine {
                 .unwrap_or_default()
                 .into_iter()
                 .collect(),
+            without_configs: false,
         }
     }
 }
@@ -411,7 +415,12 @@ pub fn found(recipe: &Recipe, machine: &Machine) -> Vec<String> {
             break;
         }
     }
-    for config in recipe.recognize.configs.iter().flat_map(|c| expand(c)) {
+    let configs = if machine.without_configs {
+        &[][..]
+    } else {
+        &recipe.recognize.configs[..]
+    };
+    for config in configs.iter().flat_map(|c| expand(c)) {
         if config.exists() {
             reasons.push(format!("configurazione in {}", config.display()));
             break;
@@ -572,6 +581,7 @@ mod tests {
                 state: "running".into(),
             }],
             units: ["redis-server.service".to_owned()].into(),
+            without_configs: true,
         };
         let reasons = |id: &str| found(get(id).unwrap(), &machine);
         assert!(reasons("nginx")

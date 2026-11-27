@@ -1247,6 +1247,8 @@ mod tests {
             processes: processes.iter().map(|s| s.to_string()).collect(),
             containers: vec![],
             units: HashSet::new(),
+            // I test non devono dipendere dai programmi installati su questo computer.
+            without_configs: true,
         }
     }
 
