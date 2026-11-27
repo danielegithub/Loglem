@@ -301,8 +301,11 @@ fn known_prefix(
     len: u64,
 ) -> Result<Option<crate::archive::FileCursor>> {
     let cursors = store.file_cursors()?;
-    let wanted: std::collections::HashSet<u64> =
-        cursors.iter().map(|c| c.offset).filter(|o| *o <= len).collect();
+    let wanted: std::collections::HashSet<u64> = cursors
+        .iter()
+        .map(|c| c.offset)
+        .filter(|o| *o <= len)
+        .collect();
     let Some(&last) = wanted.iter().max() else {
         return Ok(None);
     };

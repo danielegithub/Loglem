@@ -109,7 +109,10 @@ pub(crate) fn pack(db: &Connection, now: i64) -> Result<()> {
             params![file,generation,ids[0],ids.last(),low[0],high[0],low[1],high[1],low[2],high[2],ids.len() as i64,data])?;
         let block = tx.last_insert_rowid();
         for key in keys {
-            tx.execute("INSERT INTO block_keys VALUES(loglem_key(?),?)", params![key, block])?;
+            tx.execute(
+                "INSERT INTO block_keys VALUES(loglem_key(?),?)",
+                params![key, block],
+            )?;
         }
         tx.execute_batch("INSERT INTO state VALUES('moving_block','1')")?;
         tx.execute(

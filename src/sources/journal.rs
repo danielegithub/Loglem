@@ -147,7 +147,9 @@ pub fn units() -> Result<Vec<String>> {
     let mut units: Vec<String> = Vec::new();
     for field in ["_SYSTEMD_UNIT", "_SYSTEMD_USER_UNIT"] {
         let data = process::output(
-            journalctl().arg(format!("--field={field}")).arg("--no-pager"),
+            journalctl()
+                .arg(format!("--field={field}"))
+                .arg("--no-pager"),
             Duration::from_secs(20),
         )
         .context("Non riesco a leggere il journal: journalctl è installato?")?;

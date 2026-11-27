@@ -125,24 +125,25 @@ pub fn collect(store: &mut Archive, path: &Path, now: i64) -> Result<usize> {
     }
 
     // Cerca il file già letto di cui questo è la versione compressa.
-    let (file_id, cursor_id, mut cursor) = match best_prefix(store, &cursors, scan.size, &scan.prefixes)? {
-        Some(found) => (
-            found.file_id.clone(),
-            // Il punto di lettura del file originale non si tocca: potrebbe essere ancora in uso.
-            format!("gz:{}", scan.digest),
-            Cursor {
-                offset: found.offset,
-                generation: found.generation,
-                anchor: String::new(),
-                chain: found.chain,
-                lines: found.lines,
-            },
-        ),
-        None => {
-            let id = format!("gz:{}", scan.digest);
-            (id.clone(), id, Cursor::default())
-        }
-    };
+    let (file_id, cursor_id, mut cursor) =
+        match best_prefix(store, &cursors, scan.size, &scan.prefixes)? {
+            Some(found) => (
+                found.file_id.clone(),
+                // Il punto di lettura del file originale non si tocca: potrebbe essere ancora in uso.
+                format!("gz:{}", scan.digest),
+                Cursor {
+                    offset: found.offset,
+                    generation: found.generation,
+                    anchor: String::new(),
+                    chain: found.chain,
+                    lines: found.lines,
+                },
+            ),
+            None => {
+                let id = format!("gz:{}", scan.digest);
+                (id.clone(), id, Cursor::default())
+            }
+        };
 
     let added = import(store, path, &file_id, &cursor_id, &mut cursor, now)?;
     store.set_state(&done_key(&scan.digest), &file_id)?;
@@ -163,9 +164,9 @@ pub(crate) fn best_prefix(
         if candidate.offset > size || best.as_ref().is_some_and(|b| b.offset >= candidate.offset) {
             continue;
         }
-        let same_start = prefixes
-            .iter()
-            .any(|(o, c, l)| *o == candidate.offset && *c == candidate.chain && *l == candidate.lines);
+        let same_start = prefixes.iter().any(|(o, c, l)| {
+            *o == candidate.offset && *c == candidate.chain && *l == candidate.lines
+        });
         if same_start
             && store.rows_of_file(&candidate.file_id, candidate.generation)? == candidate.lines
         {

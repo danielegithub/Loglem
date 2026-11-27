@@ -1707,10 +1707,7 @@ fn service_menu(dir: &Path) -> Result<()> {
         _ => ServiceAction::Stop,
     };
     cli::execute(dir, Action::Service { action })?;
-    let text = format!(
-        "Fatto.\n{}",
-        web_address_text(dir)?
-    );
+    let text = format!("Fatto.\n{}", web_address_text(dir)?);
     page("Raccolta automatica", &text)
 }
 
