@@ -1,0 +1,12 @@
+LOGLEM - BETA SOFTWARE
+
+Loglem is in beta. It is provided "as is", without warranty of any kind (MIT license).
+You use it at your own risk: the authors accept no responsibility for data loss or damage.
+Try it on a test machine and make a backup first.
+
+Loglem e' in versione beta. E' fornito "cosi' com'e'", senza alcuna garanzia (licenza MIT).
+Lo usi a tuo rischio: gli autori non si assumono alcuna responsabilita' per perdite di dati o danni.
+Provalo prima su una macchina di prova e fai un backup.
+
+If this installer is not digitally signed, Windows SmartScreen may warn you.
+Se questo installatore non e' firmato digitalmente, Windows SmartScreen potrebbe avvisarti.

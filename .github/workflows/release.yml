@@ -1,46 +1,72 @@
-name: Build signed Linux release draft
+name: Release
+
+# A ogni push su main costruisce Linux (.deb, .rpm, .tar.gz), Windows (installatore classico)
+# e pubblica una release con il numero successivo: 0.1.0, 0.1.1, 0.1.2…
+# Le prime due cifre vengono da Cargo.toml (per passare a 0.2 si cambia lì); l'ultima la
+# calcola il workflow dai tag già esistenti. Per saltare una release scrivi [skip release]
+# nel messaggio del commit.
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
+
+# Una release alla volta: i numeri di versione non si possono scontrare.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  resolve:
+  version:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip release]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      sign: ${{ steps.keys.outputs.sign }}
+      win_sign: ${{ steps.keys.outputs.win_sign }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Validate release version and public key
-        env:
-          LOGLEM_UPDATE_PUBLIC_KEY: ${{ vars.LOGLEM_UPDATE_PUBLIC_KEY }}
+      - name: Next version number
+        id: next
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$GITHUB_REF_NAME" = "v$version"
-          test "$(printf '%s' "$LOGLEM_UPDATE_PUBLIC_KEY" | base64 --decode | wc -c)" -eq 32
-      - run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-          if [ -f Cargo.lock ]; then
-            cargo fetch --locked
+          base=$(sed -n 's/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"$/\1/p' Cargo.toml | head -1)
+          test -n "$base"
+          last=$(git tag -l "v$base.*" | sed "s/^v$base\.//" | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          next=$(( ${last:--1} + 1 ))
+          echo "Version: $base.$next"
+          echo "version=$base.$next" >> "$GITHUB_OUTPUT"
+      - name: Which signing keys are configured
+        id: keys
+        env:
+          LOGLEM_RELEASE_PRIVATE_KEY: ${{ secrets.LOGLEM_RELEASE_PRIVATE_KEY }}
+          LOGLEM_UPDATE_PUBLIC_KEY: ${{ vars.LOGLEM_UPDATE_PUBLIC_KEY }}
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+        run: |
+          if [ -n "$LOGLEM_RELEASE_PRIVATE_KEY" ] && [ -n "$LOGLEM_UPDATE_PUBLIC_KEY" ]; then
+            test "$(printf '%s' "$LOGLEM_UPDATE_PUBLIC_KEY" | base64 --decode | wc -c)" -eq 32
+            echo "sign=true" >> "$GITHUB_OUTPUT"
           else
-            cargo generate-lockfile
+            echo "No update signing key: the release is published without manifest.json and manifest.sig."
+            echo "sign=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-lock
-          path: Cargo.lock
-          if-no-files-found: error
+          if [ -n "$WINDOWS_CERT_PFX_BASE64" ]; then
+            echo "win_sign=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No Windows certificate: the installer is not signed."
+            echo "win_sign=false" >> "$GITHUB_OUTPUT"
+          fi
 
-  build:
-    needs: resolve
+  linux:
+    needs: version
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
           - runner: ubuntu-24.04
@@ -48,25 +74,41 @@ jobs:
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    # Rocky Linux 9 ha glibc 2.34: il programma compilato qui gira anche su Debian 12,
+    # Ubuntu 22.04 e RHEL 9, non solo sulle distribuzioni più recenti.
+    container: rockylinux:9
+    timeout-minutes: 40
     env:
+      VERSION: ${{ needs.version.outputs.version }}
       LOGLEM_RELEASE_REPO: ${{ github.repository }}
-      LOGLEM_UPDATE_PUBLIC_KEY: ${{ vars.LOGLEM_UPDATE_PUBLIC_KEY }}
       LOGLEM_TARGET: ${{ matrix.target }}
     steps:
+      - name: Build tools
+        run: dnf -y install gcc make git tar gzip findutils binutils which
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-lock
-      - run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
+      - name: Set the version
+        run: sh .github/scripts/set_version.sh "$VERSION"
+      - name: Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Update public key
+        if: needs.version.outputs.sign == 'true'
+        env:
+          LOGLEM_UPDATE_PUBLIC_KEY: ${{ vars.LOGLEM_UPDATE_PUBLIC_KEY }}
+        run: echo "LOGLEM_UPDATE_PUBLIC_KEY=$LOGLEM_UPDATE_PUBLIC_KEY" >> "$GITHUB_ENV"
+      - name: Test and build
+        run: |
+          cargo test --locked
           cargo build --locked --release
           target/release/loglem self-check
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
-          bundle="loglem-$version-$LOGLEM_TARGET"
+          echo "Highest glibc symbol needed:"
+          objdump -T target/release/loglem | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
+      - name: Assets
+        run: |
+          bundle="loglem-$VERSION-$LOGLEM_TARGET"
           mkdir -p target/release-assets "target/package/$bundle"
           install -m 755 target/release/loglem "target/release-assets/loglem-$LOGLEM_TARGET"
           install -m 755 target/release/loglem "target/package/$bundle/loglem"
@@ -75,30 +117,136 @@ jobs:
           tar -czf "target/release-assets/$bundle.tar.gz" -C target/package "$bundle"
       - uses: actions/upload-artifact@v7
         with:
-          name: release-${{ matrix.target }}
+          name: release-linux-${{ matrix.target }}
           path: target/release-assets/*
           if-no-files-found: error
 
-  draft:
-    needs: build
+  packages:
+    needs: [version, linux]
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          pattern: release-*-unknown-linux-gnu
+          pattern: release-linux-*
           path: target/release-assets
           merge-multiple: true
+      - name: Build .deb and .rpm
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rpm
+          for entry in "x86_64-unknown-linux-gnu amd64 x86_64" "aarch64-unknown-linux-gnu arm64 aarch64"; do
+            set -- $entry
+            sh .github/scripts/package.sh "$VERSION" "$2" "$3" "target/release-assets/loglem-$1" target/packages "$GITHUB_REPOSITORY"
+          done
+      - name: Check the x86_64 packages
+        run: |
+          sudo dpkg -i "target/packages/loglem_${VERSION}_amd64.deb"
+          loglem self-check
+          sudo dpkg -r loglem
+          rpm -qpl "target/packages/loglem-${VERSION}-1.x86_64.rpm"
+          rpm -qp --requires "target/packages/loglem-${VERSION}-1.aarch64.rpm"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-packages
+          path: target/packages/*
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set the version
+        run: sh .github/scripts/set_version.sh "$VERSION"
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Test and build
+        run: |
+          cargo test --locked
+          cargo build --locked --release
+          target/release/loglem.exe self-check
+      - name: Sign loglem.exe
+        if: needs.version.outputs.win_sign == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: .github/windows/sign.ps1 target/release/loglem.exe
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc "/DMyAppVersion=$env:VERSION" ".github\windows\loglem.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Sign the installer
+        if: needs.version.outputs.win_sign == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: .github/windows/sign.ps1 "target/installer/Loglem-Setup-$env:VERSION-x64.exe"
+      - name: Try the installer (install, run, uninstall)
+        shell: pwsh
+        run: |
+          $setup = "target\installer\Loglem-Setup-$env:VERSION-x64.exe"
+          $dir = Join-Path $env:RUNNER_TEMP "loglem install"
+          Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=addpath", "/DIR=`"$dir`""
+          & "$dir\loglem.exe" self-check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Start-Process -Wait -FilePath "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES"
+          if (Test-Path "$dir\loglem.exe") { throw "The uninstaller left loglem.exe behind" }
+      - name: Assets
+        run: |
+          mkdir -p target/release-assets
+          cp "target/installer/Loglem-Setup-$VERSION-x64.exe" target/release-assets/
+          cp target/release/loglem.exe target/release-assets/loglem-x86_64-pc-windows-msvc.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: target/release-assets/*
+          if-no-files-found: error
+
+  publish:
+    needs: [version, linux, packages, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
-          name: release-lock
+          pattern: release-*
           path: target/release-assets
-      - name: Sign artifacts
+          merge-multiple: true
+      - name: Winget manifests
+        run: |
+          sha=$(sha256sum "target/release-assets/Loglem-Setup-$VERSION-x64.exe" | cut -d ' ' -f 1 | tr 'a-z' 'A-Z')
+          sh .github/scripts/winget.sh "$VERSION" "$sha" "$GITHUB_REPOSITORY" target/winget
+          (cd target/winget && zip -q "$GITHUB_WORKSPACE/target/release-assets/winget-manifests-$VERSION.zip" ./*.yaml)
+      - name: Sign the update manifest
+        if: needs.version.outputs.sign == 'true'
         env:
           LOGLEM_RELEASE_PRIVATE_KEY: ${{ secrets.LOGLEM_RELEASE_PRIVATE_KEY }}
           LOGLEM_UPDATE_PUBLIC_KEY: ${{ vars.LOGLEM_UPDATE_PUBLIC_KEY }}
@@ -112,7 +260,6 @@ jobs:
           test "$(wc -c < "$signing_dir/public.der")" -eq 44
           public=$(tail -c 32 "$signing_dir/public.der" | openssl base64 -A)
           test "$public" = "$LOGLEM_UPDATE_PUBLIC_KEY"
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
           assets="$GITHUB_WORKSPACE/target/release-assets"
           artifacts='[]'
           for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
@@ -121,16 +268,27 @@ jobs:
             digest=$(sha256sum "$assets/$name" | cut -d ' ' -f 1)
             artifacts=$(jq -c --arg target "$target" --arg name "$name" --argjson size "$size" --arg sha256 "$digest" '. + [{target: $target, name: $name, size: $size, sha256: $sha256}]' <<< "$artifacts")
           done
-          jq -cn --arg version "$version" --argjson artifacts "$artifacts" '{format: 1, version: $version, schema: 1, artifacts: $artifacts}' > "$assets/manifest.json"
+          jq -cn --arg version "$VERSION" --argjson artifacts "$artifacts" '{format: 1, version: $version, schema: 1, artifacts: $artifacts}' > "$assets/manifest.json"
           openssl pkeyutl -sign -inkey "$signing_dir/private.pem" -rawin -in "$assets/manifest.json" -out "$assets/manifest.sig"
           (
             cd "$assets"
-            sha256sum loglem-* > SHA256SUMS
+            find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS
             openssl pkeyutl -sign -inkey "$signing_dir/private.pem" -rawin -in SHA256SUMS -out SHA256SUMS.sig
           )
-      - name: Create draft for maintainer review
+      - name: Checksums
+        if: needs.version.outputs.sign != 'true'
+        run: |
+          cd target/release-assets
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS*' -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" target/release-assets/* --verify-tag --draft --title "Loglem $GITHUB_REF_NAME" --notes-file .github/release-notes.md
-
+          ls -l target/release-assets
+          sed "s/<version>/$VERSION/g" .github/release-notes.md > target/notes.md
+          gh release create "v$VERSION" target/release-assets/* \
+            --target "$GITHUB_SHA" \
+            --title "Loglem $VERSION" \
+            --notes-file target/notes.md \
+            --generate-notes \
+            --latest

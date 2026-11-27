@@ -1,13 +1,26 @@
-Experimental release of Loglem. Read the limitations before use (`docs/limitations.md`).
+> **Loglem is in beta.** It is provided "as is", without warranty of any kind (MIT license). You use it at your own risk: the authors accept no responsibility for data loss or damage. Try it on a test machine and make a backup first. Read the [limitations](https://github.com/danielegithub/Loglem/blob/main/docs/limitations.md) before use.
 
-- Reads log files (also rotated and `.gz`), Caddy, Nginx, Apache, Podman, Docker, Kubernetes and the Linux journal into one SQLite archive per source.
-- Web page and terminal menu. Search with filters, live view, statistics, `loglem tail`.
-- Retention per source. Optional cleanup of original files: copied, checked byte by byte, then deleted only after 24 hours without changes.
-- Service for Linux (systemd) and macOS (launchd). Login, roles and reverse proxy for other computers.
-- Alerts, backup and restore, proof mode with time stamps.
-- Personal data: IP masking, erase and export of one person's lines, access log.
-- Signed binary updates (Linux).
+Every push to `main` builds a new release automatically. These releases are experimental.
 
-Not tested on a real Linux machine: the systemd service, a real Kubernetes cluster, and updates from a published release.
+## Download
 
-Download the `.tar.gz` matching your Linux architecture. Verify the signed checksums with the publisher's independently obtained public key, extract the package, and run `sh install.sh`. Raw `loglem-*` files are also provided for the updater.
+| System | File |
+|---|---|
+| Windows 10/11, 64-bit (classic setup) | `Loglem-Setup-<version>-x64.exe` |
+| Debian, Ubuntu and derivatives | `loglem_<version>_amd64.deb` or `loglem_<version>_arm64.deb` |
+| Fedora, RHEL, Rocky, openSUSE and derivatives | `loglem-<version>-1.x86_64.rpm` or `loglem-<version>-1.aarch64.rpm` |
+| Other Linux | `loglem-<version>-<target>.tar.gz`, then `sh install.sh` |
+| macOS | No download: build it on your Mac (see the README, section Install). |
+
+`winget-manifests-<version>.zip` holds the winget package files for this release (used to submit it to the winget catalog).
+
+Linux packages need glibc 2.34 or later (Debian 12, Ubuntu 22.04, RHEL 9 or newer).
+
+```sh
+sudo apt install ./loglem_<version>_amd64.deb      # Debian, Ubuntu
+sudo dnf install ./loglem-<version>-1.x86_64.rpm   # Fedora, RHEL
+```
+
+**Windows.** The installer is not signed with a paid certificate, so Windows SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**. You can check the file against `SHA256SUMS` first (`certutil -hashfile Loglem-Setup-<version>-x64.exe SHA256`). The service (`loglem service`) exists only on Linux and macOS: on Windows use `loglem serve`.
+
+`SHA256SUMS` lists the checksum of every file. When the project's signing key is configured, `SHA256SUMS.sig` and `manifest.sig` are signed with it.
