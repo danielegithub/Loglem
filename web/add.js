@@ -4,11 +4,26 @@
 // Le proposte arrivano dal server (src/wizard.rs), che usa le ricette: qui non c'è nessun
 // nome di programma.
 
-const KIND_OPTIONS = [
-  ['access', 'Accessi'], ['error', 'Errori'], ['application', 'Applicazione'],
-  ['database', 'Database'], ['admin_access', 'Accessi di amministratori'],
-  ['system', 'Sistema'], ['other', 'Altro'],
-];
+function kindOptions() {
+  return [
+    ['access', t('kind.access')], ['error', t('kind.error')], ['application', t('kind.application')],
+    ['database', t('kind.database')], ['admin_access', t('kind.admin_access')],
+    ['system', t('kind.system')], ['other', t('kind.other')],
+  ];
+}
+
+function catTitle(c) {
+  const key = 'cat.' + c.id + '.title';
+  return Object.hasOwn(currentCatalog, key) ? t(key) : c.title;
+}
+function catDesc(c) {
+  const key = 'cat.' + c.id + '.desc';
+  return Object.hasOwn(currentCatalog, key) ? t(key) : c.description;
+}
+function catHint(c) {
+  const key = 'cat.' + c.id + '.hint';
+  return Object.hasOwn(currentCatalog, key) ? t(key) : (c.name_hint || '');
+}
 
 let addCatalog = null;
 let add = null;
@@ -38,7 +53,7 @@ async function openAdd(siteId) {
   add = {
     site: siteId || null,
     category: null,
-    name: siteId && state.sites[siteId] ? state.sites[siteId].name : '',
+    name: siteId && state.sites[siteId] ? siteDisplayName(state.sites[siteId]) : '',
     programs: [],
     proposals: [],
     selected: new Set(),
@@ -51,7 +66,8 @@ async function openAdd(siteId) {
   grid.replaceChildren(...addCatalog.categories.map((c) => {
     const card = element('button', undefined, 'type-card');
     card.type = 'button';
-    card.append(element('strong', c.title), element('span', c.description), element('span', '›', 'type-link'));
+    card.title = catDesc(c);
+    card.append(element('strong', catTitle(c)), element('span', catDesc(c)), element('span', '›', 'type-link'));
     card.addEventListener('click', () => chooseCategory(c));
     return card;
   }));
@@ -75,10 +91,10 @@ function chooseCategory(category) {
     return;
   }
   if (category.names_site && !add.site) {
-    $('add-name-label').textContent = 'Come si chiama?';
-    $('add-name').placeholder = category.name_hint || '';
+    $('add-name-label').textContent = t('add.name_label');
+    $('add-name').placeholder = catHint(category);
     $('add-name').value = add.name;
-    $('add-name-help').textContent = 'Diventa un sito: ci trovi tutti i suoi log. Loglem cerca anche i log con questo nome.';
+    $('add-name-help').textContent = t('add.name_help');
     $('add-name-form').hidden = false;
     $('add-name').focus();
     return;
@@ -96,10 +112,10 @@ function afterName() {
 async function loadPrograms() {
   showAddPanel('add-who', 2);
   $('add-who-title').textContent = add.category.recipes === 'web' || ['web', 'service'].includes(add.category.id)
-    ? 'Chi risponde alle richieste?'
-    : 'Quale programma lo fa funzionare?';
+    ? t('add.who_title_web')
+    : t('add.who_title_other');
   const list = $('program-list');
-  list.replaceChildren(element('p', 'Cerco sul server i programmi presenti…', 'muted'));
+  list.replaceChildren(element('p', t('add.who_scanning'), 'muted'));
   $('add-who-question').hidden = true;
   const data = await api('wizard-programs', { category: add.category.id, name: add.name });
   list.replaceChildren(...data.programs.map((p) => {
@@ -110,13 +126,16 @@ async function loadPrograms() {
     box.checked = add.programs.includes(p.id);
     const text = element('div');
     text.append(element('strong', p.name), element('small', p.found.length
-      ? 'Trovato: ' + p.found.join(' · ') + (p.has_site ? ' · il sito è nella sua configurazione' : '')
-      : 'Non trovato su questo server'));
+      ? t('add.who_found', { list: p.found.join(' · ') }) + (p.has_site ? t('add.who_has_site') : '')
+      : t('add.who_not_found')));
     label.append(box, text);
     return label;
   }));
   if (data.suggested && data.question) {
-    $('add-who-question-text').textContent = data.question;
+    const matched = data.programs.find((p) => p.id === data.suggested);
+    $('add-who-question-text').textContent = matched
+      ? t('add.who_question', { name: matched.name })
+      : data.question;
     $('add-who-question').hidden = false;
     $('add-who-yes').onclick = () => {
       add.programs = [data.suggested];
@@ -133,7 +152,7 @@ function chosenPrograms() {
 
 async function loadProposals() {
   showAddPanel('add-where', 3);
-  $('proposal-list').replaceChildren(element('p', 'Cerco i log: file, container e servizi del journal…', 'muted'));
+  $('proposal-list').replaceChildren(element('p', t('add.where_scanning'), 'muted'));
   $('add-where-warnings').replaceChildren();
   const data = await api('wizard-proposals', { category: add.category.id, name: add.name, programs: add.programs });
   add.proposals = data.proposals;
@@ -163,7 +182,7 @@ function proposalRow(p) {
   if (p.problem) row.append(element('p', p.problem, 'card-warning'));
   if (p.preview.length) {
     const preview = element('details', undefined, 'proposal-preview');
-    preview.append(element('summary', 'Ultime righe'), element('pre', p.preview.join('\n'), 'snippet'));
+    preview.append(element('summary', t('add.preview_lines')), element('pre', p.preview.join('\n'), 'snippet'));
     row.append(preview);
   }
   return row;
@@ -175,8 +194,8 @@ function renderProposals() {
   const list = $('proposal-list');
   if (add.proposals.length === 0) {
     list.replaceChildren(element('p', add.category.id === 'other'
-      ? 'Scegli qui sotto dove sta il log.'
-      : 'Non ho trovato niente da solo: scegli qui sotto dove sta il log.', 'muted'));
+      ? t('add.where_empty_other')
+      : t('add.where_empty'), 'muted'));
     return;
   }
   list.replaceChildren(...add.proposals.map(proposalRow));
@@ -201,24 +220,26 @@ async function openPickFolder(path = '') {
   items.replaceChildren(...pickFolder.folders.map((sub) => {
     const button = element('button', '▱  ' + sub.split('/').pop());
     button.type = 'button';
+    button.title = t('tooltip.browse') + ' ' + sub;
     button.addEventListener('click', () => perform(button, () => openPickFolder(sub)));
     return button;
   }));
-  if (pickFolder.folders.length === 0) items.append(element('p', 'Nessuna sottocartella.', 'muted'));
+  if (pickFolder.folders.length === 0) items.append(element('p', t('add.folder_none'), 'muted'));
   const files = pickFolder.files || [];
-  $('log-count').textContent = files.length === 0 ? 'Nessun file in questa cartella' : 'Scegli un file:';
+  $('log-count').textContent = files.length === 0 ? t('add.folder_no_files') : t('add.folder_pick_file');
   $('log-files').replaceChildren(...files.map((f) => {
     const item = element('li');
     const name = f.path.split('/').pop();
-    const button = element('button', name + (f.log ? '' : ' (file di testo?)') + ' — usa questo file →');
+    const button = element('button', name + (f.log ? '' : t('add.folder_text_maybe')) + t('add.folder_use_file'));
     button.type = 'button';
+    button.title = t('tooltip.choose') + ' ' + f.path;
     button.addEventListener('click', () => perform(button, () => addManual({ kind: 'file', path: f.path }, f.path)));
     item.append(button);
     return item;
   }));
   try {
     const { patterns } = await api('folder-patterns', { path: pickFolder.path });
-    $('folder-pattern-options').replaceChildren(...patterns.map((p) => new Option(p.pattern + ' · ' + p.files + ' file', p.pattern)));
+    $('folder-pattern-options').replaceChildren(...patterns.map((p) => new Option(t('add.folder_pattern_files', { pattern: p.pattern, n: p.files }), p.pattern)));
     $('folder-pattern').value = patterns.length ? patterns[0].pattern : '*.log';
   } catch (_) {
     $('folder-pattern').value = '*.log';
@@ -233,11 +254,11 @@ async function openPickContainer() {
   $('follow-name-box').hidden = true;
   $('follow-app-box').hidden = true;
   const list = $('container-list');
-  list.replaceChildren(element('p', 'Cerco container e pod…', 'muted'));
+  list.replaceChildren(element('p', t('add.container_scanning'), 'muted'));
   const { containers, pods } = await api('containers');
   list.replaceChildren();
   if (!containers.length && !pods.length) {
-    list.append(element('p', 'Non vedo container né pod: Podman, Docker e kubectl non rispondono all\'utente che esegue Loglem.', 'muted'));
+    list.append(element('p', t('add.container_none'), 'muted'));
     return;
   }
   const choice = (title, details, onPick) => {
@@ -253,7 +274,7 @@ async function openPickContainer() {
   };
   for (const c of containers) {
     const runtime = c.runtime === 'docker' ? 'Docker' : 'Podman';
-    choice(c.name, runtime + ' · ' + (c.image || 'immagine sconosciuta') + ' · ' + (c.state || ''), async () => {
+    choice(c.name, runtime + ' · ' + (c.image || t('add.container_unknown_img')) + ' · ' + (c.state || ''), async () => {
       pickChoice = { container: c };
       $('use-container').disabled = false;
       $('follow-app-box').hidden = true;
@@ -284,9 +305,9 @@ function usePickedContainer() {
     const c = pickChoice.container;
     if (!$('follow-name-box').hidden && $('follow-by-name').checked) {
       const journal = { units: [], identifiers: [], matches: ['CONTAINER_NAME=' + c.name], priority: null };
-      return addManual({ kind: 'journal', journal, journal_runtime: c.runtime }, 'container «' + c.name + '» (per nome, dal journal)');
+      return addManual({ kind: 'journal', journal, journal_runtime: c.runtime }, 'container ' + c.name + ' (journal)');
     }
-    return addManual({ kind: c.runtime, container: c.id }, 'container «' + c.name + '» · ' + (c.runtime === 'docker' ? 'Docker' : 'Podman'));
+    return addManual({ kind: c.runtime, container: c.id }, 'container ' + c.name + ' · ' + (c.runtime === 'docker' ? 'Docker' : 'Podman'));
   }
   const pod = pickChoice.pod;
   const byApp = pod.app && $('kubernetes-follow-app').checked;
@@ -294,7 +315,7 @@ function usePickedContainer() {
     ? { namespace: pod.namespace, selector: 'app=' + pod.app }
     : { namespace: pod.namespace, pod: pod.name };
   return addManual({ kind: 'kubernetes', kubernetes }, byApp
-    ? 'pod dell\'applicazione «' + pod.app + '» · ' + pod.namespace
+    ? 'pod app=' + pod.app + ' · ' + pod.namespace
     : 'pod ' + pod.name + ' · ' + pod.namespace);
 }
 
@@ -302,7 +323,7 @@ function usePickedContainer() {
 
 async function openPickJournal() {
   const list = $('journal-units');
-  list.replaceChildren(element('p', 'Leggo i servizi presenti nel journal…', 'muted'));
+  list.replaceChildren(element('p', t('add.journal_scanning'), 'muted'));
   try {
     const { units } = await api('journal-units');
     list.replaceChildren(...units.map((unit) => {
@@ -313,7 +334,7 @@ async function openPickJournal() {
       label.append(box, element('strong', unit));
       return label;
     }));
-    if (!units.length) list.append(element('p', 'Nessun servizio trovato.', 'muted'));
+    if (!units.length) list.append(element('p', t('add.journal_none'), 'muted'));
   } catch (error) {
     list.replaceChildren(element('div', error.message, 'card-error'));
   }
@@ -325,12 +346,12 @@ function pickedJournal() {
   const value = $('journal-priority').value;
   const priority = value === '' ? null : Number(value);
   if (!units.length && !identifiers.length && priority === null) {
-    throw new Error('Scegli almeno un servizio, un programma o una gravità: il journal intero è troppo.');
+    throw new Error(t('add.journal_need_filter'));
   }
   const parts = [];
   if (units.length) parts.push(units.join(', '));
   if (identifiers.length) parts.push(identifiers.join(', '));
-  if (priority !== null) parts.push('gravità fino a ' + priority);
+  if (priority !== null) parts.push(t('add.journal_prio_label', { n: priority }));
   return { filter: { units, identifiers, matches: [], priority }, title: 'journal · ' + parts.join(' · ') };
 }
 
@@ -342,21 +363,22 @@ function chosenProposals() {
 
 function renderSummary() {
   const target = add.site
-    ? 'Troverai questi log in «' + state.sites[add.site].name + '».'
+    ? t('add.summary_site', { name: siteDisplayName(state.sites[add.site]) })
     : add.category.names_site
-      ? 'I log vanno nel sito «' + add.name + '» (nuovo, se non esiste già).'
-      : 'I log vanno in «Questo server».';
+      ? t('add.summary_new_site', { name: add.name })
+      : t('add.summary_server');
   $('add-summary-target').textContent = target;
+  const opts = kindOptions();
   const rows = chosenProposals().map((p) => {
     const select = element('select');
-    for (const [value, text] of KIND_OPTIONS) select.append(new Option(text, value));
+    for (const [value, text] of opts) select.append(new Option(text, value));
     select.value = p.kind;
     select.addEventListener('change', () => { p.kind = select.value; });
     const where = element('div', p.title);
-    where.append(element('small', [p.program_name, p.format].filter(Boolean).join(' · ') || 'Programma riconosciuto dal contenuto, dopo la prima lettura'));
-    return [select, where, '28 giorni'];
+    where.append(element('small', [p.program_name, p.format].filter(Boolean).join(' · ') || t('add.summary_detect_later')));
+    return [select, where, t('add.summary_default_days')];
   });
-  tabulate('add-summary-list', ['Tipo', 'Da dove', 'Durata in Loglem'], rows);
+  tabulate('add-summary-list', [t('add.summary_col_type'), t('add.summary_col_from'), t('add.summary_col_retention')], rows);
 }
 
 async function saveAdd() {
@@ -370,8 +392,7 @@ async function saveAdd() {
   await refresh(true);
   location.hash = '#site/' + (result.site || '~');
   if (result.sources.length) watchNewSource(result.sources[0], result.site);
-  showNotice(result.sources.length + (result.sources.length === 1 ? ' log collegato' : ' log collegati') +
-    '. Sto leggendo: le righe compariranno qui da sole.');
+  showNotice(t(result.sources.length === 1 ? 'add.saved_one' : 'add.saved_many', { n: result.sources.length }));
 }
 
 // ---------- pulsanti ----------
@@ -380,7 +401,7 @@ $('add-name-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const name = $('add-name').value.trim();
   if (!name) {
-    showNotice('Indica un nome.', true);
+    showNotice(t('add.name_required'), true);
     return;
   }
   add.name = name;
@@ -394,7 +415,6 @@ $('add-who-next').addEventListener('click', () => {
   perform($('add-who-next'), loadProposals);
 });
 for (const id of ['add-who-unknown', 'add-who-other']) {
-  // «Non lo so» e «Un altro programma» non bloccano: i log si scelgono al passo dopo.
   $(id).addEventListener('click', () => {
     add.programs = [];
     perform($(id), loadProposals);
@@ -403,7 +423,7 @@ for (const id of ['add-who-unknown', 'add-who-other']) {
 
 $('add-where-next').addEventListener('click', () => {
   if (!chosenProposals().length) {
-    showNotice('Scegli almeno un log, oppure aggiungilo con «Manca qualcosa?».', true);
+    showNotice(t('add.where_need_one'), true);
     return;
   }
   renderSummary();

@@ -489,6 +489,7 @@ pub fn run(cli: Cli) -> Result<()> {
         let db = rusqlite::Connection::open_in_memory()?;
         db.execute_batch(include_str!("schema.sql"))?;
         crate::advice::check_catalogs()?;
+        crate::i18n::check_ui_catalogs()?;
         let recipes = crate::recipes::validate_all()?;
         println!(
             "Loglem {}: executable, SQLite schema and {recipes} recipes OK",
@@ -1617,7 +1618,7 @@ fn alerts_command(dir: &std::path::Path, action: AlertsAction) -> Result<()> {
 fn terminal_user() -> String {
     format!(
         "terminale:{}",
-        std::env::var("USER").unwrap_or_else(|_| "sconosciuto".into())
+        crate::util::current_user().unwrap_or_else(|| "sconosciuto".into())
     )
 }
 

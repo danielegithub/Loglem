@@ -1,28 +1,32 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Loglem · Accesso</title>
+    <title>Loglem · Sign in</title>
     <link rel="stylesheet" href="style.css" />
+    <script src="i18n.js" defer></script>
     <script src="login.js" defer></script>
   </head>
   <body class="login-page">
     <form id="login-form" class="panel login-panel">
+      <div class="login-lang">
+        <select id="lang-select" data-i18n-aria="lang.label" aria-label="Language"></select>
+      </div>
       <p class="brand-login"><span class="brand-icon">L</span> Loglem</p>
-      <h1>Accedi</h1>
+      <h1 data-i18n="login.heading">Sign in</h1>
       <div class="field">
-        <label for="login-user">Nome utente</label>
+        <label for="login-user" data-i18n="login.user">Username</label>
         <input id="login-user" autocomplete="username" required />
       </div>
       <div class="field">
-        <label for="login-password">Password</label>
+        <label for="login-password" data-i18n="login.password">Password</label>
         <input id="login-password" type="password" autocomplete="current-password" required />
       </div>
       <p id="login-error" class="card-error" role="alert" hidden></p>
-      <button class="primary" type="submit">Entra</button>
+      <button class="primary" type="submit" data-i18n="login.submit" data-i18n-title="login.submit">Sign in</button>
       <p class="muted">
-        Gli utenti si creano sul server con <code>loglem access user-add NOME</code>.
+        <span data-i18n="login.hint_prefix">Users are created on the server with </span><code>loglem access user-add NAME</code><span data-i18n="login.hint_suffix">.</span>
       </p>
     </form>
   </body>

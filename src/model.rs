@@ -229,6 +229,9 @@ pub struct Config {
     /// Porta locale dell'interfaccia web; scelta al primo avvio e poi riusata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub web_port: Option<u16>,
+    /// Lingua scelta per l'interfaccia web (`en`, `it`, `de`, `es`, `fr`, `pt`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     /// Accesso da altri computer: indirizzo e utenti.
     #[serde(default, skip_serializing_if = "crate::access::Access::is_default")]
     pub access: crate::access::Access,
@@ -246,6 +249,7 @@ impl Default for Config {
             sources: vec![],
             updates: None,
             web_port: None,
+            language: None,
             access: Default::default(),
             alerts: Default::default(),
         }

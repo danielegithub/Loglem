@@ -4,20 +4,25 @@ const $ = (id) => document.getElementById(id);
 const token = document.querySelector('meta[name="loglem-token"]').content;
 
 const REFRESH_MS = 2000;
-const PAGES = {
-  rules: ['Regole e siti', 'Gestisci le classi, le quote degli archivi e le assegnazioni.'],
-  inventory: ['Mappa del server', 'Sorgenti visibili su questo server e collegamenti a Loglem.'],
-  sources: ['Siti e server', 'Ogni scheda raccoglie i log di un sito o del sistema.'],
-  site: ['Log del gruppo', ''],
-  'new-site': ['Nuovo sito', 'Potrai collegare i log dopo aver scelto il nome.'],
-  logs: ['Esplora i log', 'Scegli una sorgente, cerca una parola e filtra per data.'],
-  add: ['Aggiungi un log', 'Cosa, chi, dove: ti guido un passo alla volta.'],
-  settings: ['Impostazioni sorgente', 'Nome, durata, posizione dei dati e collegamento.'],
-  diagnostics: ['Problemi', 'Se qualcosa non funziona, qui trovi cosa è successo.'],
-  privacy: ['Dati personali', 'Cancella o scarica i dati di una persona, e guarda chi ha consultato i log.'],
-  system: ['Sistema', 'Aggiornamenti e impostazioni da spostare su un altro server.'],
-  stats: ['Statistiche', 'Richieste, pagine, codici di risposta e indirizzi di un log di accesso.'],
+const PAGE_KEYS = {
+  rules: 'rules',
+  inventory: 'inventory',
+  sources: 'sources',
+  site: 'site',
+  'new-site': 'new_site',
+  logs: 'logs',
+  add: 'add',
+  settings: 'settings',
+  diagnostics: 'diagnostics',
+  privacy: 'privacy',
+  system: 'system',
+  stats: 'stats',
 };
+
+function pageInfo(name) {
+  const key = PAGE_KEYS[name] || 'sources';
+  return [t('page.' + key + '.title'), t('page.' + key + '.subtitle')];
+}
 
 let state = { sources: [], sites: {}, collection: {} };
 let view = 'sources';
@@ -26,6 +31,7 @@ let statusRequest = null;
 let searching = false;
 let lastSignature = '';
 let searchSequence = 0;
+let currentUserInfo = null;
 
 // ---------- utilità ----------
 
@@ -33,12 +39,16 @@ function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
+  if (tag === 'button' && text !== undefined) node.title = text;
   return node;
 }
 
 function link(label, href, className = 'button') {
   const a = element('a', label, className);
   a.href = href;
+  const page = href.slice(1).split('/')[0];
+  const pageKey = PAGE_KEYS[page];
+  a.title = (pageKey ? t('page.' + pageKey + '.subtitle') : '') || label;
   return a;
 }
 
@@ -52,7 +62,7 @@ function showNotice(message, isError = false) {
 function goToSources(message) {
   if (location.hash === '#sources') showNotice(message);
   else {
-    window.addEventListener('hashchange', () => showNotice(message), { once:true });
+    window.addEventListener('hashchange', () => showNotice(message), { once: true });
     location.hash = '#sources';
   }
 }
@@ -73,7 +83,7 @@ async function recoverSession(restarted = false) {
     for (const control of panel.querySelectorAll('button, input, select, textarea')) control.disabled = true;
   }
   const dialog = $('session-block');
-  $('session-message').textContent = restarted ? 'Loglem ha riavviato la sessione. Ricarico questa pagina…' : 'La sessione è cambiata. Sto ricollegando la pagina…';
+  $('session-message').textContent = restarted ? t('session.restarted') : t('session.changed');
   dialog.showModal();
   try {
     if (!sessionStorage.getItem(sessionRetryKey)) {
@@ -85,13 +95,13 @@ async function recoverSession(restarted = false) {
       }
     }
   } catch (_) {}
-  $('session-message').textContent = 'La connessione alla sessione non è stata ripristinata. Ricarica per continuare. Le modifiche in corso non sono state salvate.';
+  $('session-message').textContent = t('session.failed');
 }
 $('session-block').addEventListener('cancel', event => event.preventDefault());
 $('retry-session').onclick = () => location.reload();
 
 async function api(path, data = {}) {
-  if (sessionLocked) throw new Error("Ricarica la pagina per continuare.");
+  if (sessionLocked) throw new Error(t('session.reload_required'));
   let response;
   try {
     response = await fetch('api/' + path, {
@@ -100,21 +110,21 @@ async function api(path, data = {}) {
       body: JSON.stringify(data),
     });
   } catch (_) {
-    throw new Error('Loglem non risponde. Controlla che sia ancora aperto nel terminale.');
+    throw new Error(t('session.no_response'));
   }
   const type = response.headers.get('content-type') || '';
   const result = type.includes('application/json') ? await response.json() : null;
   if (response.status === 401 || result?.session_expired ||
       (response.status === 403 && !result && /session.*required/i.test(await response.text()))) {
     await recoverSession(result?.local_session === true);
-    throw new Error('Ricollegamento della sessione in corso.');
+    throw new Error(t('session.reconnecting'));
   }
-  if (!result && !type.includes('application/json')) throw new Error('Risposta inattesa di Loglem. Riprova tra poco.');
+  if (!result && !type.includes('application/json')) throw new Error(t('session.unexpected'));
   if (path === 'status' && response.ok) {
     try { sessionStorage.removeItem(sessionRetryKey); } catch (_) {}
   }
   if (!response.ok) {
-    throw new Error(result.error || 'Operazione non riuscita. Apri «Problemi» per i dettagli.');
+    throw new Error(result.error || t('session.op_failed'));
   }
   return result;
 }
@@ -123,7 +133,7 @@ async function api(path, data = {}) {
 async function perform(button, action) {
   const label = button.childElementCount === 0 ? button.textContent : null;
   button.disabled = true;
-  if (label !== null) button.textContent = 'Attendi…';
+  if (label !== null) button.textContent = t('common.wait');
   button.setAttribute('aria-busy', 'true');
   try {
     await action();
@@ -142,17 +152,17 @@ async function perform(button, action) {
 }
 
 function formatSize(bytes) {
-  if (bytes == null) return 'Non disponibile';
+  if (bytes == null) return t('common.unavailable');
   if (bytes < 1024) return bytes + ' B';
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
 function formatDate(value) {
-  if (!value) return 'Non ancora disponibile';
+  if (!value) return t('common.not_yet_available');
   const date = new Date(value);
   if (Number.isNaN(date.valueOf())) return value;
-  return date.toLocaleString('it-IT', { timeZone: 'UTC' }) + ' UTC';
+  return date.toLocaleString(getLocale(), { timeZone: 'UTC' }) + ' UTC';
 }
 
 function sourceError(source) {
@@ -161,13 +171,18 @@ function sourceError(source) {
 
 // Restituisce [testo, classe CSS] per il badge di una sorgente.
 function sourceBadge(source) {
-  if(source.detached)return ['Scollegata · storico disponibile','waiting'];
+  if (source.detached) return [t('badge.detached'), 'waiting'];
 
-  if (!source.enabled) return [source.resume_at ? 'In pausa fino al ' + new Date(source.resume_at * 1000).toLocaleString('it-IT') : 'In pausa', 'waiting'];
-  if (sourceError(source)) return ['Errore di lettura', 'error'];
-  if (source.phase === 'collecting') return ['Lettura in corso', 'waiting'];
-  if (!source.last_collection) return ['Prima lettura…', 'waiting'];
-  return ['Collegata', ''];
+  if (!source.enabled) return [
+    source.resume_at
+      ? t('badge.paused_until', { date: new Date(source.resume_at * 1000).toLocaleString(getLocale()) })
+      : t('badge.paused'),
+    'waiting',
+  ];
+  if (sourceError(source)) return [t('badge.read_error'), 'error'];
+  if (source.phase === 'collecting') return [t('badge.collecting'), 'waiting'];
+  if (!source.last_collection) return [t('badge.first_read'), 'waiting'];
+  return [t('badge.connected'), ''];
 }
 
 // Mette in evidenza nel testo le occorrenze della parola cercata.
@@ -196,9 +211,8 @@ function highlight(parent, text, query) {
 const originalRetentionCache = new Map();
 
 function originalRetentionNote(input, source) {
-  const note = element('p', 'Verifica della durata degli originali…', 'muted');
+  const note = element('p', t('settings.origin_checking'), 'muted');
   if (source && (input.kind === 'file' || input.kind === 'folder')) {
-    // Per i file dice chi ripulisce gli originali e se due sistemi si sovrappongono.
     const key = JSON.stringify(['cleanup', source.source, input, source.remove_rotated, source.completed_dir, source.retention]);
     let cached = originalRetentionCache.get(key);
     if (!cached || Date.now() - cached.at > 60000) {
@@ -206,9 +220,9 @@ function originalRetentionNote(input, source) {
       originalRetentionCache.set(key, cached);
     }
     cached.result.then((r) => {
-      if (!r) { note.textContent = 'Pulizia degli originali: configurazione non disponibile.'; return; }
+      if (!r) { note.textContent = t('settings.origin_unavailable'); return; }
       const warns = r.notes.filter((n) => n.level === 'warn').map((n) => n.text);
-      note.textContent = 'Originali · ' + r.headline + (warns.length ? ' ' + warns.join(' ') : '');
+      note.textContent = t('settings.origin_prefix') + r.headline + (warns.length ? ' ' + warns.join(' ') : '');
       note.className = r.level === 'warn' || warns.length ? 'card-warning' : 'muted';
     });
     return note;
@@ -219,7 +233,7 @@ function originalRetentionNote(input, source) {
     const request = source
       ? api('original-retention', { name: source.source })
       : api('preview-retention', input);
-    cached = { at: Date.now(), result: request.catch(() => 'Configurazione non disponibile.') };
+    cached = { at: Date.now(), result: request.catch(() => t('settings.config_unavailable')) };
     originalRetentionCache.set(key, cached);
   }
   cached.result.then((policy) => {
@@ -228,20 +242,21 @@ function originalRetentionNote(input, source) {
   return note;
 }
 
-const LOG_KINDS = {
-  access: 'Accessi web', error: 'Errori', application: 'Applicazione', database: 'Database',
-  admin_access: 'Accessi amministrativi', system: 'Sistema', other: 'Altro',
-};
+function logKindLabel(kind) {
+  const key = 'kind.' + kind;
+  return Object.hasOwn(currentCatalog, key) ? t(key) : t('kind.other');
+}
 
 function assignLogButton(log) {
-  const button = element('button', log.site ? 'Sposta' : 'Assegna', 'admin-only');
+  const button = element('button', log.site ? t('site.move') : t('site.assign'), 'admin-only');
+  button.title = t('tooltip.assign');
   button.type = 'button';
   button.setAttribute('aria-label', button.textContent + ' ' + log.label);
   button.onclick = () => {
-    $('move-name').textContent = 'Log selezionato · ' + log.label;
+    $('move-name').textContent = t('dialog.assign.selected', { name: log.label });
     $('move-log').dataset.source = log.source;
-    $('move-site').replaceChildren(new Option('Scegli dove mostrarlo', ''), ...orderedSites()
-      .filter(site => site.id !== log.site).map(site => new Option(site.name, site.id)));
+    $('move-site').replaceChildren(new Option(t('dialog.assign.choose'), ''), ...orderedSites()
+      .filter(site => site.id !== log.site).map(site => new Option(siteDisplayName(site), site.id)));
     $('assign-dialog').showModal();
   };
   return button;
@@ -250,7 +265,7 @@ $('move-log').onsubmit = event => {
   event.preventDefault();
   perform(event.submitter, async () => {
     const site = $('move-site').value;
-    await api('site-assign', {name: $('move-log').dataset.source, site});
+    await api('site-assign', { name: $('move-log').dataset.source, site });
     $('assign-dialog').close();
     await refresh(true);
     location.hash = '#site/' + site;
@@ -265,50 +280,49 @@ function siteCard(site, logs) {
   const card = element('article', undefined, 'source-card');
   const header = element('div', undefined, 'card-heading');
   const title = element('h3');
-  title.append(link(site.name, '#site/' + site.id, 'text-link'));
+  title.append(link(siteDisplayName(site), '#site/' + site.id, 'text-link'));
   const errors = logs.filter(s => sourceError(s)).length;
   const attention = logs.some(s => sourceBadge(s)[1] || s.warning || s.recovery ||
     Date.now() - Date.parse(s.last_collection) > 15 * 60000 ||
     s.gaps.some(gap => Date.now() - Date.parse(gap.to) < 86400000));
-  let badge = ['Log aggiornati', ''];
-  if (errors) badge = [errors + ' in errore', 'error'];
-  else if (!logs.length) badge = ['Nessun log', 'waiting'];
-  else if (attention) badge = ['Da controllare', 'attention'];
+  let badge = [t('badge.updated'), ''];
+  if (errors) badge = [t('badge.errors', { n: errors }), 'error'];
+  else if (!logs.length) badge = [t('badge.no_logs'), 'waiting'];
+  else if (attention) badge = [t('badge.attention'), 'attention'];
   header.append(title, element('span', badge[0], 'badge ' + badge[1]));
   card.append(header);
-  if (site.id === '~') card.append(element('p', 'Scegli a quale sito o al server appartiene ciascun log.'));
-  if (site.id === 'server') card.append(element('p', 'Accessi al sistema, servizi e attività pianificate.'));
-  if (!logs.length) card.append(link('Aggiungi il primo log', '#add/' + site.id, 'button admin-only'));
+  if (site.id === '~') card.append(element('p', t('site.unsorted_desc')));
+  if (site.id === 'server') card.append(element('p', t('site.server_desc')));
+  if (!logs.length) card.append(link(t('site.add_first'), '#add/' + site.id, 'button admin-only'));
   else {
     const list = element('ul', undefined, 'site-log-list');
     for (const log of logs) {
       const item = element('li');
-      item.append(link(log.label, (document.body.classList.contains('reader') ? '#logs/' : '#settings/') + log.source, 'text-link'), document.createTextNode(' · ' + (LOG_KINDS[log.log_kind] || 'Altro')));
+      item.append(link(log.label, (document.body.classList.contains('reader') ? '#logs/' : '#settings/') + log.source, 'text-link'), document.createTextNode(' · ' + logKindLabel(log.log_kind)));
       if (site.id === '~') item.append(assignLogButton(log));
       if (log.gaps?.length && Date.now() - Date.parse(log.gaps[0].to) < 86400000) {
-        item.append(element('small', 'Potrebbero mancare eventi. Apri il log per vedere il periodo.', 'card-warning'));
+        item.append(element('small', t('site.gap_short'), 'card-warning'));
       }
       list.append(item);
     }
     card.append(list);
   }
-  // Un errore senza spiegazione non aiuta: quale log, perché, e dove guardare.
   for (const log of logs.filter(s => sourceError(s))) {
     const problem = element('div', undefined, 'card-error');
     const raw = sourceError(log);
-    const reason = raw.includes('os error 2') && ['file','folder'].includes(log.input.kind)
-      ? 'Percorso non trovato. Controlla da dove leggere questo log.' : raw;
+    const reason = raw.includes('os error 2') && ['file', 'folder'].includes(log.input.kind)
+      ? t('site.path_missing') : raw;
     problem.append(element('strong', (log.label || log.source) + ': '),
       document.createTextNode(reason.length > 160 ? reason.slice(0, 160) + '…' : reason + ' '));
-    problem.append(link('Apri il log', '#settings/' + log.source, 'text-link'));
+    problem.append(link(t('site.open_log'), '#settings/' + log.source, 'text-link'));
     card.append(problem);
   }
   if (logs.length) {
     const archive = logs.reduce((sum, s) => sum + s.archive_bytes, 0);
     const original = state.originals?.[site.id === '~' ? '' : site.id];
-    if (original) card.append(element('p', 'Originali in raccolta · ' + formatSize(original.bytes) +
-      (original.partial ? ' (misura parziale)' : '')));
-    card.append(element('p', 'Archivio · ' + formatSize(archive)));
+    if (original) card.append(element('p', t('site.originals_collecting', { size: formatSize(original.bytes) }) +
+      (original.partial ? t('site.partial_measure') : '')));
+    card.append(element('p', t('site.archive_size', { size: formatSize(archive) })));
   }
   if (!document.body.classList.contains('reader')) {
     for (const log of logs.filter(log => log.entries)) card.append(adviceNote(log));
@@ -323,15 +337,14 @@ let previewRequest = 0;
 function siteLogRow(source) {
   const title = element('div');
   title.append(link(sourceOptionLabel(source), '#logs/' + source.source, 'text-link'),
-    element('small', LOG_KINDS[source.log_kind] || 'Altro'));
+    element('small', logKindLabel(source.log_kind)));
   title.append(element('small', source.origin, 'path'));
   const copies = copyLocations(source);
-  // Il programma è solo un'etichetta: si riconosce dal percorso, dal servizio o dalla scelta fatta.
-  const program = element('div', source.program || 'Non riconosciuto');
-  program.append(element('small', source.format ? 'Formato · ' + source.format : 'Formato · in attesa delle prime righe'));
+  const program = element('div', source.program || t('site.program_unknown'));
+  program.append(element('small', source.format ? t('site.format_known', { format: source.format }) : t('site.format_waiting')));
   const rotation = element('div', rotationText(source));
   const policy = element('div', periodText(source.retention));
-  policy.append(element('small', source.class || 'Regola individuale'));
+  policy.append(element('small', source.class || t('common.individual_rule')));
   const [label, style] = sourceBadge(source);
   const status = element('div');
   status.append(element('span', label, 'badge ' + style));
@@ -340,27 +353,27 @@ function siteLogRow(source) {
     status.append(element('small', message));
   }
   for (const gap of source.gaps.slice(0, 3)) {
-    status.append(element('small', 'Potrebbero mancare eventi · ' + formatDate(gap.from) + ' – ' + formatDate(gap.to) + ' · ' + gap.reason, 'card-warning'));
+    status.append(element('small', t('site.gap_detail', { from: formatDate(gap.from), to: formatDate(gap.to), reason: gap.reason }), 'card-warning'));
   }
   const history = element('details');
   history.dataset.key = 'history-' + source.source;
-  history.append(element('summary', 'Storico'), element('small', source.entries + ' righe'),
-    element('small', 'Prima riga · ' + formatDate(source.earliest)), element('small', source.message));
+  history.append(element('summary', t('site.history')), element('small', t('site.lines_count', { n: source.entries })),
+    element('small', t('site.first_line', { date: formatDate(source.earliest) })), element('small', source.message));
   status.append(history);
   const actions = element('div');
   actions.append(assignLogButton(source));
-  if (source.log_kind === 'access') actions.append(link('Statistiche', '#stats/' + source.source, 'text-link'));
-  actions.append(link('Impostazioni', '#settings/' + source.source, 'text-link admin-only'));
+  if (source.log_kind === 'access') actions.append(link(t('site.stats'), '#stats/' + source.source, 'text-link'));
+  actions.append(link(t('site.settings'), '#settings/' + source.source, 'text-link admin-only'));
   if (source.entries && !document.body.classList.contains('reader')) actions.append(adviceNote(source));
   return [title, program, rotation, copies, policy, status, actions];
 }
 
 function renderSite(id) {
-  const site = id === '~' ? { name: 'Log da sistemare' } : Object.hasOwn(state.sites, id) && state.sites[id];
-  $('page-title').textContent = site ? site.name : 'Gruppo non trovato';
+  const site = id === '~' ? { id: '~', name: t('common.unsorted_logs') } : Object.hasOwn(state.sites, id) && state.sites[id];
+  $('page-title').textContent = site ? siteDisplayName(site) : t('site.not_found');
   document.title = 'Loglem · ' + $('page-title').textContent;
   const logs = state.sources.filter(s => s.site === (id === '~' ? '' : id));
-  const signature = JSON.stringify([id, site, logs]);
+  const signature = JSON.stringify([currentLanguage, id, site, logs]);
   updateCopyScope(id, !!site && !!logs.length, logs);
   if (signature === detailSignature) return;
   detailSignature = signature;
@@ -372,19 +385,22 @@ function renderSite(id) {
     $('site-preview').hidden = true;
     return;
   }
-  actions.append(link('Aggiungi un log', id === '~' ? '#add' : '#add/' + id, 'button primary admin-only'));
+  actions.append(link(t('site.add_log'), id === '~' ? '#add' : '#add/' + id, 'button primary admin-only'));
   if (logs.length) {
-    actions.append(link('Cerca in questi log', '#logs/site/' + id));
-    tabulate('site-logs', ['Log e origine', 'Programma', 'Gestione dei vecchi file', 'Copie', 'Durata in Loglem', 'Stato', 'Azioni'], logs.map(siteLogRow));
+    actions.append(link(t('site.search_in'), '#logs/site/' + id));
+    tabulate('site-logs', [
+      t('site.col.log'), t('site.col.program'), t('site.col.rotation'),
+      t('site.col.copies'), t('site.col.retention'), t('site.col.status'), t('site.col.actions'),
+    ], logs.map(siteLogRow));
     for (const detail of $('site-logs').querySelectorAll('details')) detail.open = opened.has(detail.dataset.key);
   } else {
-    $('site-logs').append(element('p', 'Nessun log collegato.'));
+    $('site-logs').append(element('p', t('site.none')));
   }
   refreshSitePreview(id, logs);
 }
 
 async function refreshSitePreview(id, logs) {
-  const signature = JSON.stringify([id, logs.map(s => [s.source, s.entries, s.earliest])]);
+  const signature = JSON.stringify([currentLanguage, id, logs.map(s => [s.source, s.entries, s.earliest])]);
   if (signature === previewSignature) return;
   previewSignature = signature;
   const request = ++previewRequest;
@@ -407,12 +423,10 @@ async function refreshSitePreview(id, logs) {
 }
 
 function collectionStatusText(progress) {
-  if (progress.running) return 'Lettura dei log in corso…';
-  if (progress.requested) return 'Lettura richiesta, sta per partire…';
-  if (progress.error) {
-    return 'Alcune sorgenti non sono state lette. Il motivo è scritto nella loro scheda.';
-  }
-  return 'Lettura automatica attiva · ultima lettura: ' + formatDate(progress.last_finished);
+  if (progress.running) return t('sources.collecting');
+  if (progress.requested) return t('sources.requested');
+  if (progress.error) return t('sources.partial_error');
+  return t('sources.auto_active', { date: formatDate(progress.last_finished) });
 }
 
 function renderSources() {
@@ -420,12 +434,11 @@ function renderSources() {
   $('source-count').textContent = sources.length;
   $('entry-count').textContent = sources
     .reduce((total, s) => total + s.entries, 0)
-    .toLocaleString('it-IT');
+    .toLocaleString(getLocale());
   $('archive-size').textContent = formatSize(sources.reduce((total, s) => total + s.archive_bytes, 0));
   $('collection-status').textContent = collectionStatusText(state.collection);
 
-  // Ridisegna le schede solo se i dati sono cambiati, per non perdere i «details» aperti.
-  const signature = JSON.stringify([state.sites, state.originals, sources]);
+  const signature = JSON.stringify([currentLanguage, state.sites, state.originals, sources]);
   if (signature === lastSignature) return;
   lastSignature = signature;
 
@@ -437,29 +450,29 @@ function renderSources() {
     groups.get(source.site).push(source);
   }
   for (const site of orderedSites()) list.append(siteCard(site, groups.get(site.id) || []));
-  if (groups.has('')) list.append(siteCard({id: '~', name: 'Log da sistemare'}, groups.get('')));
+  if (groups.has('')) list.append(siteCard({ id: '~', name: t('common.unsorted_logs') }, groups.get('')));
 }
 
 function sourceOptionLabel(source) {
-  return (source.label || source.source) + (source.detached ? ' (storico)' : '');
+  return (source.label || source.source) + (source.detached ? t('site.history_suffix') : '');
 }
 
 // Riquadro in cima alla pagina: sorgenti ferme, in errore o con lacune recenti.
 function renderProblems(problems) {
   const box = $('problems');
   if (problems.length === 0) {
-    // Nessun problema: la fascia dice comunque che tutto va bene (o perché non fidarsi).
     calmStatus(box);
     return;
   }
   box.className = 'problems bad';
   box.hidden = false;
   box.replaceChildren();
-  box.append(element('strong', problems.length === 1 ? 'Attenzione' : problems.length + ' cose da controllare'));
+  box.append(element('strong', problems.length === 1 ? t('monitor.attention_one') : t('monitor.attention_many', { n: problems.length })));
   const list = element('ul');
   for (const problem of problems.slice(0, 5)) {
     const item = element('li', problem.text + ' ');
-    const seen = element('button', 'Segna come visto', 'link-button');
+    const seen = element('button', t('monitor.mark_seen'), 'link-button');
+    seen.title = t('tooltip.seen');
     seen.type = 'button';
     seen.addEventListener('click', () =>
       perform(seen, async () => {
@@ -478,7 +491,7 @@ function renderProblems(problems) {
 function orderedSites() {
   return Object.values(state.sites).sort((a, b) => {
     if ((a.id === 'server') !== (b.id === 'server')) return a.id === 'server' ? 1 : -1;
-    return a.name.localeCompare(b.name);
+    return siteDisplayName(a).localeCompare(siteDisplayName(b));
   });
 }
 
@@ -492,22 +505,22 @@ function siteInputValue(site) {
 function syncSourceSelect() {
   const select = $('search-source');
   const previous = select.value;
-  // Ricostruisce l'elenco solo se nomi o etichette sono cambiati.
   const sites = orderedSites();
-  if (state.sources.some(s => !s.site)) sites.push({ id: '~', name: 'Log da sistemare' });
+  if (state.sources.some(s => !s.site)) sites.push({ id: '~', name: t('common.unsorted_logs') });
   const site = $('search-site');
   const options = [...site.options].slice(1);
-  if (sites.length !== options.length || sites.some((s, i) => s.id !== options[i].value || s.name !== options[i].text)) {
+  if (site.options[0]) site.options[0].textContent = t('logs.all_groups');
+  if (sites.length !== options.length || sites.some((s, i) => s.id !== options[i].value || siteDisplayName(s) !== options[i].text)) {
     const chosen = site.value;
-    site.replaceChildren(new Option('Tutti i gruppi', ''), ...sites.map(s => new Option(s.name, s.id)));
+    site.replaceChildren(new Option(t('logs.all_groups'), ''), ...sites.map(s => new Option(siteDisplayName(s), s.id)));
     if (sites.some(s => s.id === chosen)) site.value = chosen;
   }
   const sources = state.sources.filter(s => !site.value || s.site === (site.value === '~' ? '' : site.value));
-  const wanted = JSON.stringify(sources.map(s => [s.source, sourceOptionLabel(s)]));
-  const current = JSON.stringify([...select.options].slice(1).map((o) => [o.value, o.textContent]));
+  const wanted = JSON.stringify([t('logs.all_sources'), ...sources.map(s => [s.source, sourceOptionLabel(s)])]);
+  const current = JSON.stringify([select.options[0]?.textContent || '', ...[...select.options].slice(1).map((o) => [o.value, o.textContent])]);
   if (wanted === current) return;
 
-  select.replaceChildren(new Option('Tutte le sorgenti', ''));
+  select.replaceChildren(new Option(t('logs.all_sources'), ''));
   for (const source of sources) {
     select.add(new Option(sourceOptionLabel(source), source.source));
   }
@@ -516,9 +529,7 @@ function syncSourceSelect() {
   if (!chosen && location.hash.startsWith('#logs/')) {
     try {
       chosen = decodeURIComponent(location.hash.slice(6));
-    } catch (_) {
-      /* indirizzo non valido: si lascia «Tutte le sorgenti» */
-    }
+    } catch (_) {}
   }
   if (sources.some((s) => s.source === chosen)) select.value = chosen;
 }
@@ -537,24 +548,23 @@ async function readStatus(poll = false) {
       state.collection = next.collection;
       if (next.live) state.live = next.live;
       renderLive();
-      $('connection-status').textContent = 'Collegato';
-      $('footer-status').textContent = 'in funzione';
+      $('connection-status').textContent = t('sidebar.connected');
+      $('footer-status').textContent = t('footer.running');
       if (view === 'sources') $('collection-status').textContent = collectionStatusText(next.collection);
       return;
     }
     state = next;
-    $('version').textContent = 'Versione ' + state.version;
+    $('version').textContent = t('sidebar.version', { version: state.version });
     $('data-dir').textContent = state.archive_directory;
-    $('connection-status').textContent = 'Collegato';
-    $('footer-status').textContent = 'in funzione';
+    $('connection-status').textContent = t('sidebar.connected');
+    $('footer-status').textContent = t('footer.running');
     syncSourceSelect();
     renderProblems(state.problems || []);
     renderLive();
     if (view === 'settings' && settingsSource) {
       const current = state.sources.find(s => s.source === settingsSource.source);
       if (current) {
-        // Refresh lifecycle actions without replacing the user's draft form values.
-        for (const key of ['enabled','detached','resume_at','deleted_originals','gaps']) settingsSource[key] = current[key];
+        for (const key of ['enabled', 'detached', 'resume_at', 'deleted_originals', 'gaps']) settingsSource[key] = current[key];
         updateLifecycle(settingsSource);
       } else {
         route();
@@ -566,7 +576,7 @@ async function readStatus(poll = false) {
       renderLogStatus();
     }
   } catch (error) {
-    $('connection-status').textContent = 'Non collegato';
+    $('connection-status').textContent = t('sidebar.disconnected');
     $('footer-status').textContent = error.message;
     if (view === 'sources' || view === 'logs') showNotice(error.message, true);
   }
@@ -582,23 +592,23 @@ function renderLogStatus() {
   status.className = 'inline-status' + (error ? ' error' : '');
 
   if (error) {
-    status.textContent = 'Lettura non riuscita: ' + error + ' I log già salvati restano consultabili.';
+    status.textContent = t('logs.status_error', { error });
   } else if (state.collection.running) {
-    status.textContent = 'Lettura in corso: le nuove righe compariranno da sole.';
+    status.textContent = t('logs.status_running');
   } else if (source && !source.last_collection) {
-    status.textContent = 'In attesa della prima lettura…';
+    status.textContent = t('logs.status_waiting');
   } else if (source && source.entries === 0) {
-    status.textContent = 'Questa sorgente non ha ancora prodotto righe nel periodo conservato.';
+    status.textContent = t('logs.status_empty');
   } else {
-    status.textContent = 'Le righe più recenti sono in alto. Gli orari sono in UTC.';
+    status.textContent = t('logs.status_default');
   }
 }
 
-// Il colore da solo non basta a chi non lo distingue: ogni riga porta anche la parola.
-const LEVEL_LABELS = { info: 'INFO', warning: 'AVVISO', error: 'ERRORE' };
 const LEVEL_CHECKS = ['info', 'warning', 'error'];
+function levelTag(level) {
+  return LEVEL_CHECKS.includes(level) ? t('logs.tag_' + level) : t('logs.tag_info');
+}
 
-// Le gravità da mostrare: vuoto = tutte (nessun filtro).
 function chosenLevels() {
   const chosen = LEVEL_CHECKS.filter((name) => $('show-' + name).checked);
   return chosen.length === LEVEL_CHECKS.length ? [] : chosen;
@@ -606,7 +616,6 @@ function chosenLevels() {
 
 for (const name of LEVEL_CHECKS) {
   $('show-' + name).addEventListener('change', () => {
-    // Almeno una deve restare scelta: senza nessuna non ci sarebbe niente da vedere.
     if (LEVEL_CHECKS.every((n) => !$('show-' + n).checked)) $('show-' + name).checked = true;
     search();
   });
@@ -616,13 +625,13 @@ function renderLogRow(row, query) {
   const line = element('div', undefined, 'log-row');
   const stamp = element('div', formatDate(row.timestamp), 'log-date');
   if (row.timestamp_origin !== 'event') {
-    stamp.append(element('small', 'Data di lettura (il log non indica la sua data)'));
+    stamp.append(element('small', t('logs.read_time_note')));
   }
   const message = element('pre', undefined, 'log-text');
   highlight(message, row.message, query);
-  const level = LEVEL_LABELS[row.level] ? row.level : 'info';
+  const level = LEVEL_CHECKS.includes(row.level) ? row.level : 'info';
   line.classList.add('level-' + level);
-  stamp.append(element('span', LEVEL_LABELS[level], 'log-level'));
+  stamp.append(element('span', levelTag(level), 'log-level'));
   line.append(stamp, element('div', row.source, 'log-source'), message);
   return line;
 }
@@ -631,16 +640,10 @@ function renderNoResults(list) {
   const hasSources = state.sources.length > 0;
   const box = element('div', undefined, 'logs-empty');
   box.append(
-    element('h3', hasSources ? 'Nessuna riga trovata' : 'Prima devi collegare una sorgente'),
-    element(
-      'p',
-      hasSources
-        ? 'Prova con un’altra parola, togli le date oppure scegli «Tutte le sorgenti». ' +
-            'Se la lettura è appena partita, attendi qualche secondo.'
-        : 'Aggiungi una cartella di file .log o un container: poi i suoi log compariranno qui.',
-    ),
+    element('h3', hasSources ? t('logs.empty_title') : t('logs.no_sources_title')),
+    element('p', hasSources ? t('logs.empty_body') : t('logs.no_sources_body')),
   );
-  if (!hasSources) box.append(link('Aggiungi una sorgente', '#add', 'button primary admin-only'));
+  if (!hasSources) box.append(link(t('logs.add_source_btn'), '#add', 'button primary admin-only'));
   list.append(box);
 }
 
@@ -651,29 +654,29 @@ async function search(showErrors = true) {
   const query = $('search-text').value;
   try {
     const { rows, ranking } = await api('search', {
-      site:$('search-site').value, question:$('search-question').value,
+      site: $('search-site').value, question: $('search-question').value,
       ...currentQuery(),
       from: $('search-from').value,
       to: $('search-to').value,
     });
-    if (sequence !== searchSequence) return; // è partita una ricerca più recente
+    if (sequence !== searchSequence) return;
 
     $('result-count').textContent =
       rows.length === 0
-        ? 'Nessun risultato'
-        : rows.length + (rows.length === 1 ? ' riga' : ' righe') + ' (le più recenti, fino a 200)';
+        ? t('logs.no_results')
+        : t(rows.length === 1 ? 'logs.count_one' : 'logs.count_many', { n: rows.length });
     const list = $('search-results');
     list.replaceChildren();
     if ($('search-question').value === '404') {
-      $('result-count').textContent = (ranking || []).length + ' indirizzi IP';
-      for (const [ip,count] of ranking || []) list.append(element('p',ip+' · '+count+' risposte 404'));
+      $('result-count').textContent = t('logs.ip_count', { n: (ranking || []).length });
+      for (const [ip, count] of ranking || []) list.append(element('p', t('logs.ip_404_row', { ip, count })));
     }
     if (rows.length === 0 && !ranking?.length) renderNoResults(list);
     for (const row of rows) list.append(renderLogRow(row, query));
     startLive();
   } catch (error) {
     if (sequence !== searchSequence) return;
-    $('result-count').textContent = 'Ricerca non riuscita';
+    $('result-count').textContent = t('logs.search_failed');
     if (showErrors) showNotice(error.message, true);
     $('log-source-status').textContent = error.message;
     $('log-source-status').className = 'inline-status error';
@@ -684,12 +687,11 @@ async function search(showErrors = true) {
 
 // ---------- diretta ----------
 
-const LIVE_BUFFER = 500; // righe tenute nella pagina in diretta
-let liveRun = 0; // cresce a ogni ripartenza: il ciclo precedente si ferma da solo
+const LIVE_BUFFER = 500;
+let liveRun = 0;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// La diretta ha senso solo guardando i log senza una data di fine.
 function liveWanted() {
   return !$('search-site').value && !$('search-question').value && view === 'logs' && $('live').checked && !$('search-to').value;
 }
@@ -698,8 +700,6 @@ function stopLive() {
   liveRun++;
 }
 
-// Chiede al server le righe nuove (ogni richiesta aspetta fino a 15 secondi)
-// e le aggiunge in cima, con gli stessi filtri della ricerca.
 async function startLive() {
   const run = ++liveRun;
   if (!liveWanted()) return;
@@ -712,7 +712,7 @@ async function startLive() {
       if (after !== null) addLiveRows(reply.rows, filters.text);
       after = reply.after;
     } catch (_) {
-      await sleep(3000); // server riavviato o rete assente: riprova
+      await sleep(3000);
     }
   }
 }
@@ -721,12 +721,11 @@ function addLiveRows(rows, query) {
   if (rows.length === 0) return;
   const list = $('search-results');
   list.querySelector('.logs-empty')?.remove();
-  for (const row of rows) list.prepend(renderLogRow(row, query)); // la più nuova in cima
+  for (const row of rows) list.prepend(renderLogRow(row, query));
   while (list.children.length > LIVE_BUFFER) list.lastChild.remove();
-  $('result-count').textContent = list.children.length + ' righe · in diretta';
+  $('result-count').textContent = t('logs.live_count', { n: list.children.length });
 }
 
-// Testo e filtri della ricerca, come li vuole il server (vale anche per la diretta).
 function currentQuery() {
   const status = $('search-status').value;
   return {
@@ -742,7 +741,7 @@ function currentQuery() {
 
 function clearSearch() {
   if (location.hash.startsWith('#logs/')) history.replaceState(null, '', '#logs');
-  $('search-site').value=''; $('search-question').value=''; $('live').disabled=false;
+  $('search-site').value = ''; $('search-question').value = ''; $('live').disabled = false;
   syncSourceSelect();
   $('search-source').value = '';
   for (const id of ['search-ip', 'search-path', 'search-status']) $(id).value = '';
@@ -755,14 +754,12 @@ function clearSearch() {
 
 // ---------- suggerimenti sui dati personali ----------
 
-// Loglem guarda le righe recenti di una sorgente e propone la scelta prudente, con il
-// riferimento di legge. Le scelte restano dell'utente: applica, fatto, più tardi, non mi riguarda.
-
-const ADVICE_STATE = {
-  done: ['Fatto', ''],
-  declined: ['Non ti riguarda', 'waiting'],
-  later: ['Rimandato', 'waiting'],
-};
+function adviceStateBadge(stateName) {
+  if (stateName === 'done') return [t('advice.state.done'), ''];
+  if (stateName === 'declined') return [t('advice.state.declined'), 'waiting'];
+  if (stateName === 'later') return [t('advice.state.later'), 'waiting'];
+  return null;
+}
 const adviceCache = new Map();
 let adviceWatch = 0;
 let adviceSite = null;
@@ -772,9 +769,9 @@ function adviceItem(item, name, compact, reload) {
   box.dataset.state = item.state;
   const head = element('div', undefined, 'advice-head');
   head.append(element('h4', item.title));
-  const label = ADVICE_STATE[item.state];
+  const label = adviceStateBadge(item.state);
   if (label) head.append(element('span', label[0], 'badge ' + label[1]));
-  else if (item.important) head.append(element('span', 'Importante', 'badge error'));
+  else if (item.important) head.append(element('span', t('advice.important'), 'badge error'));
   box.append(head);
 
   const closed = item.state === 'done' || item.state === 'declined';
@@ -783,7 +780,7 @@ function adviceItem(item, name, compact, reload) {
   }
   const body = closed ? element('details') : box;
   if (closed) {
-    body.append(element('summary', 'Perché e cosa proponevo'));
+    body.append(element('summary', t('advice.why_summary')));
     box.append(body);
   }
   body.append(
@@ -792,7 +789,7 @@ function adviceItem(item, name, compact, reload) {
     element('p', item.verify, 'advice-verify'),
   );
   if (item.refs.length) {
-    const refs = element('p', 'Riferimenti: ', 'advice-refs');
+    const refs = element('p', t('advice.refs'), 'advice-refs');
     item.refs.forEach((r, i) => {
       const a = element('a', r.law + ', ' + r.text);
       a.href = r.url;
@@ -808,6 +805,7 @@ function adviceItem(item, name, compact, reload) {
   const choose = (labelText, choice, primary = false) => {
     const b = element('button', labelText, primary ? 'primary' : '');
     b.type = 'button';
+    b.title = labelText;
     b.addEventListener('click', () =>
       perform(b, async () => {
         await api('advice-choice', { name, id: item.id, choice });
@@ -817,17 +815,15 @@ function adviceItem(item, name, compact, reload) {
     return b;
   };
   if (closed || item.state === 'later') {
-    if (!compact) actions.append(choose('Rivedi', 'reopen'));
+    if (!compact) actions.append(choose(t('advice.reopen'), 'reopen'));
   } else {
     if (item.action === 'mask_ips' || item.action === 'retention') {
       const b = element('button', item.action_label, 'primary');
+      b.title = item.description || item.action_label;
       b.type = 'button';
       b.addEventListener('click', () =>
         perform(b, async () => {
-          if (
-            item.action === 'mask_ips' &&
-            !confirm('Anche le righe già archiviate verranno mascherate, e non si potrà tornare indietro. Continuare?')
-          ) {
+          if (item.action === 'mask_ips' && !confirm(t('advice.mask_confirm'))) {
             return;
           }
           const result = await api('advice-apply', { name, id: item.id });
@@ -841,16 +837,15 @@ function adviceItem(item, name, compact, reload) {
       actions.append(link(item.action_label, '#privacy', 'button primary'));
     }
     actions.append(
-      choose('Ho già provveduto', 'done'),
-      choose('Ricordamelo più tardi', 'later'),
-      choose('Non mi riguarda', 'declined'),
+      choose(t('advice.done_btn'), 'done'),
+      choose(t('advice.later_btn'), 'later'),
+      choose(t('advice.declined_btn'), 'declined'),
     );
   }
   if (actions.children.length) box.append(actions);
   return box;
 }
 
-// `compact`: solo i suggerimenti aperti (pannello dopo l'aggiunta di una sorgente).
 function renderAdvice(box, report, name, compact, reload) {
   box.replaceChildren();
   const items = compact ? report.items.filter((i) => i.state === 'open') : report.items;
@@ -860,46 +855,40 @@ function renderAdvice(box, report, name, compact, reload) {
   }
   box.hidden = false;
   const head = element('div', undefined, 'section-heading');
-  head.append(element('h3', compact ? 'Cosa ho trovato nel log «' + name + '»' : 'Dati personali in questo log'));
+  head.append(element('h3', compact ? t('advice.compact_title', { name }) : t('advice.full_title')));
   if (compact) {
-    const close = element('button', 'Chiudi');
+    const close = element('button', t('common.close'));
+    close.title = t('tooltip.cancel');
     close.type = 'button';
     close.addEventListener('click', () => (box.hidden = true));
     head.append(close);
   }
   box.append(head);
   if (!report.findings) {
-    box.append(element('p', 'Sto aspettando le prime righe per capire cosa contiene questo log.', 'muted'));
+    box.append(element('p', t('advice.waiting'), 'muted'));
     return;
   }
   if (report.items.length === 0) {
     const n = report.findings.lines_read;
-    box.append(element('p', (n === 1 ? 'Nell’ultima riga' : 'Nelle ultime ' + n + ' righe') + ' non ho trovato dati personali.', 'muted'));
+    box.append(element('p', t(n === 1 ? 'advice.none_one' : 'advice.none_many', { n }), 'muted'));
     return;
   }
-  box.append(
-    element(
-      'p',
-      (report.findings.lines_read === 1 ? 'Ho guardato l’ultima riga.' : 'Ho guardato le ultime ' + report.findings.lines_read + ' righe.') +
-        ' Ecco cosa ti suggerisco: ' +
-        'ogni proposta si applica con un tasto, oppure scegli tu.',
-      'muted',
-    ),
-  );
+  const n = report.findings.lines_read;
+  box.append(element('p', t(n === 1 ? 'advice.intro_one' : 'advice.intro_many', { n }), 'muted'));
   const list = element('div', undefined, 'advice-list');
   for (const item of items) list.append(adviceItem(item, name, compact, reload));
   box.append(list);
   const foot = element('div', undefined, 'advice-foot');
   foot.append(element('p', report.disclaimer));
   if (report.unverified) foot.append(element('p', report.unverified, 'advice-unverified'));
-  foot.append(element('p', 'Testi rivisti il ' + report.revised + '.'));
+  foot.append(element('p', t('advice.revised', { date: report.revised })));
   box.append(foot);
 }
 
 async function loadAdvice(name, box, compact) {
   const reload = () => loadAdvice(name, box, compact);
   try {
-    const report = await api('advice', { name });
+    const report = await api('advice', { name, language: currentLanguage });
     rememberAdvice(name, report);
     renderAdvice(box, report, name, compact, reload);
     return report;
@@ -909,7 +898,6 @@ async function loadAdvice(name, box, compact) {
   }
 }
 
-// Dopo aver aggiunto una sorgente: aspetta le prime righe, poi mostra i suggerimenti aperti.
 async function watchNewSource(name, site) {
   const run = ++adviceWatch;
   adviceSite = site;
@@ -921,18 +909,17 @@ async function watchNewSource(name, site) {
     const report = await loadAdvice(name, panel, true);
     if (location.hash !== '#site/' + site) panel.hidden = true;
     if (!report || report.findings) return;
-    panel.hidden = true; // ancora nessuna riga: niente pannello vuoto
+    panel.hidden = true;
   }
 }
 
 function rememberAdvice(name, report) {
   const items = report.items.filter(item => item.state === 'open');
   const titles = items.map(item => item.title);
-  adviceCache.set(name, { at: Date.now(), titles });
+  adviceCache.set(name, { at: Date.now(), lang: currentLanguage, titles });
   return titles;
 }
 
-// Share the sample between the site's card and its detail page.
 const pendingAdvice = new Map();
 function adviceNote(source) {
   const note = element('p', undefined, 'advice-note admin-only');
@@ -946,20 +933,21 @@ function adviceNote(source) {
   };
   const name = source.source;
   const cached = adviceCache.get(name);
-  show(cached?.titles || []);
-  if (cached && Date.now() - cached.at <= 60000) return note;
-  if (!pendingAdvice.has(name)) {
-    const request = api('advice', {name})
+  show(cached?.lang === currentLanguage ? cached.titles : []);
+  if (cached && cached.lang === currentLanguage && Date.now() - cached.at <= 60000) return note;
+  const reqKey = currentLanguage + ':' + name;
+  if (!pendingAdvice.has(reqKey)) {
+    const request = api('advice', { name, language: currentLanguage })
       .then(report => rememberAdvice(name, report))
       .catch(() => {
-        const titles = cached?.titles || [];
-        adviceCache.set(name, {at: Date.now(), titles});
+        const titles = cached?.lang === currentLanguage ? cached.titles : [];
+        adviceCache.set(name, { at: Date.now(), lang: currentLanguage, titles });
         return titles;
       })
-      .finally(() => pendingAdvice.delete(name));
-    pendingAdvice.set(name, request);
+      .finally(() => pendingAdvice.delete(reqKey));
+    pendingAdvice.set(reqKey, request);
   }
-  pendingAdvice.get(name).then(show);
+  pendingAdvice.get(reqKey).then(show);
   return note;
 }
 
@@ -967,12 +955,11 @@ function adviceNote(source) {
 
 let statsSource = '';
 
-// Una tabella semplice; `bar` aggiunge una barra proporzionale al numero.
 function statsTable(title, rows, bar = false) {
   const box = element('div', undefined, 'stats-box');
   box.append(element('h3', title));
   if (rows.length === 0) {
-    box.append(element('p', 'Nessun dato.', 'muted'));
+    box.append(element('p', t('stats.no_data'), 'muted'));
     return box;
   }
   const max = Math.max(...rows.map((r) => r[1]));
@@ -980,7 +967,7 @@ function statsTable(title, rows, bar = false) {
   for (const [label, value, extra] of rows) {
     const tr = element('tr');
     const name = element('td', String(label));
-    const cell = element('td', extra === undefined ? value.toLocaleString('it-IT') : extra);
+    const cell = element('td', extra === undefined ? value.toLocaleString(getLocale()) : extra);
     if (bar) {
       const fill = element('span', undefined, 'stats-bar');
       fill.style.width = Math.max(2, (value / max) * 100) + '%';
@@ -995,30 +982,27 @@ function statsTable(title, rows, bar = false) {
 
 async function loadStats() {
   const source = state.sources.find((s) => s.source === statsSource);
-  $('stats-title').textContent = 'Statistiche · ' + (source ? source.label || source.source : statsSource);
-  $('stats-body').replaceChildren(element('p', 'Calcolo…', 'muted'));
+  $('stats-title').textContent = t('stats.title_for', { name: source ? source.label || source.source : statsSource });
+  $('stats-body').replaceChildren(element('p', t('stats.computing'), 'muted'));
   try {
     const stats = await api('stats', { source: statsSource, days: Number($('stats-days').value) });
     $('stats-summary').textContent =
-      stats.requests.toLocaleString('it-IT') + ' richieste riconosciute' +
-      (stats.approximate ? ' · Classifica approssimata' : '') +
-      (stats.other_lines ? ' · ' + stats.other_lines.toLocaleString('it-IT') + ' righe di altro formato' : '');
+      t('stats.summary', { requests: stats.requests.toLocaleString(getLocale()) }) +
+      (stats.approximate ? t('stats.approx') : '') +
+      (stats.other_lines ? t('stats.other_lines', { n: stats.other_lines.toLocaleString(getLocale()) }) : '');
     const body = $('stats-body');
     body.replaceChildren(
-      statsTable('Richieste per giorno', stats.per_day, true),
-      statsTable('Pagine più richieste', stats.top_paths, true),
-      statsTable('Codici di risposta', stats.statuses, true),
-      statsTable('Indirizzi più frequenti', stats.top_ips, true),
+      statsTable(t('stats.per_day'), stats.per_day, true),
+      statsTable(t('stats.top_paths'), stats.top_paths, true),
+      statsTable(t('stats.statuses'), stats.statuses, true),
+      statsTable(t('stats.top_ips'), stats.top_ips, true),
     );
     if (stats.slowest.length) {
       const rows = stats.slowest.map(([path, ms, count]) => [path, count, ms.toFixed(2) + ' ms']);
-      body.append(statsTable('Pagine più lente (media)', rows));
+      body.append(statsTable(t('stats.slowest'), rows));
     }
     if (stats.requests === 0) {
-      body.replaceChildren(
-        element('p', 'Nessuna richiesta HTTP riconosciuta: le statistiche valgono per i log di ' +
-          'accesso con codice e percorso, in JSON, common/combined o logfmt, di qualsiasi programma.', 'muted'),
-      );
+      body.replaceChildren(element('p', t('stats.none'), 'muted'));
     }
   } catch (error) {
     $('stats-body').replaceChildren(element('div', error.message, 'card-error'));
@@ -1029,7 +1013,7 @@ $('stats-days').addEventListener('change', loadStats);
 
 // ---------- dati personali: cancellare, esportare, registro ----------
 
-let lastFound = null; // cosa ha trovato l'ultima anteprima
+let lastFound = null;
 
 function privacyRequest() {
   return {
@@ -1043,38 +1027,37 @@ function privacyRequest() {
 function prepareProtection() {
   const select = $('privacy-source');
   const wanted = select.value;
-  select.replaceChildren(new Option('Tutte', ''));
+  select.replaceChildren(new Option(t('common.all'), ''));
   for (const s of state.sources) select.add(new Option(s.label || s.source, s.source));
   select.value = wanted;
   loadAudit();
 }
 
-const FILE_STATUS = {
-  would_rewrite: 'verrebbe riscritto',
-  rewritten: 'riscritto',
-  skipped: 'saltato',
-};
+function fileStatusLabel(status) {
+  const key = 'privacy.file.' + status;
+  return Object.hasOwn(currentCatalog, key) ? t(key) : status;
+}
 
 function renderFound(found, done) {
   const box = $('privacy-result');
   box.replaceChildren();
   const total = (found.counts || []).reduce((n, c) => n + c.rows, 0);
-  box.append(element('h3', done ? 'Cancellate ' + found.rows + ' righe' : total + ' righe nell’archivio di Loglem'));
+  box.append(element('h3', done ? t('privacy.erased_count', { n: found.rows }) : t('privacy.found_count', { n: total })));
   if (!done) {
     const list = element('ul');
-    for (const c of found.counts) list.append(element('li', c.source + ': ' + c.rows + ' righe'));
+    for (const c of found.counts) list.append(element('li', c.source + ': ' + t('site.lines_count', { n: c.rows })));
     box.append(list);
   }
   for (const group of found.originals || []) {
     for (const file of group.files.filter((f) => f.status !== 'nothing')) {
-      let text = group.source + ' · ' + file.file.split('/').pop() + ': ' + (FILE_STATUS[file.status] || file.status);
-      if (file.matched) text += ' (' + file.matched + ' righe)';
+      let text = group.source + ' · ' + file.file.split('/').pop() + ': ' + fileStatusLabel(file.status);
+      if (file.matched) text += ' (' + t('site.lines_count', { n: file.matched }) + ')';
       if (file.note) text += ' — ' + file.note;
       box.append(element('p', text, file.status === 'skipped' ? 'muted' : ''));
     }
   }
   if (done && found.resealed_days) {
-    box.append(element('p', 'Modalità prova: ricalcolate le impronte di ' + found.resealed_days + ' giorni.', 'card-info'));
+    box.append(element('p', t('privacy.resealed', { n: found.resealed_days }), 'card-info'));
   }
   box.hidden = false;
   $('privacy-erase').hidden = done || total === 0 && !(found.originals || []).some((g) => g.files.some((f) => f.status === 'would_rewrite'));
@@ -1084,7 +1067,7 @@ $('privacy-form').addEventListener('submit', (event) => {
   event.preventDefault();
   perform(event.submitter, async () => {
     const request = privacyRequest();
-    if (!request.ip && !request.text) throw new Error('Scrivi un indirizzo IP o un testo da cercare.');
+    if (!request.ip && !request.text) throw new Error(t('privacy.need_query'));
     lastFound = await api('erase-preview', request);
     renderFound(lastFound, false);
   });
@@ -1093,29 +1076,26 @@ $('privacy-form').addEventListener('submit', (event) => {
 $('privacy-export').addEventListener('click', () =>
   perform($('privacy-export'), async () => {
     const request = privacyRequest();
-    if (!request.ip && !request.text) throw new Error('Scrivi un indirizzo IP o un testo da cercare.');
+    if (!request.ip && !request.text) throw new Error(t('privacy.need_query'));
     const { rows, text } = await api('export', request);
     if (rows === 0) {
-      showNotice('Nessuna riga trovata: non c’è nulla da scaricare.');
+      showNotice(t('privacy.nothing_to_export'));
       return;
     }
     const link = element('a');
     link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    link.download = 'dati-persona.txt';
+    link.download = 'personal-data.txt';
     link.click();
     URL.revokeObjectURL(link.href);
-    showNotice('Scaricate ' + rows + ' righe. Cancella il file dopo averlo inviato.');
+    showNotice(t('privacy.exported', { n: rows }));
   }),
 );
 
 $('privacy-erase-button').addEventListener('click', () =>
   perform($('privacy-erase-button'), async () => {
     const request = { ...privacyRequest(), reason: $('privacy-reason').value.trim() };
-    if (!request.reason) throw new Error('Scrivi il motivo (per esempio il numero della pratica).');
-    const question =
-      'Cancellare queste righe da Loglem' +
-      (request.originals ? ' e dai file originali' : '') +
-      '? Non si può annullare.';
+    if (!request.reason) throw new Error(t('privacy.need_reason'));
+    const question = request.originals ? t('privacy.confirm_erase_originals') : t('privacy.confirm_erase');
     if (!confirm(question)) return;
     const done = await api('erase', request);
     renderFound(done, true);
@@ -1131,7 +1111,7 @@ async function loadAudit() {
     const { entries } = await api('audit');
     list.replaceChildren();
     if (entries.length === 0) {
-      list.append(element('p', 'Ancora nessuna voce.', 'muted'));
+      list.append(element('p', t('privacy.audit_empty'), 'muted'));
       return;
     }
     const table = element('table', undefined, 'audit-table');
@@ -1158,7 +1138,7 @@ $('audit-reload').addEventListener('click', () => perform($('audit-reload'), loa
 async function showUpdateStatus() {
   try {
     const { status, version } = await api('update-status');
-    $('update-status').textContent = 'Versione installata: ' + version + ' · ' + status;
+    $('update-status').textContent = t('system.updates_installed', { version, status });
   } catch (error) {
     $('update-status').textContent = error.message;
   }
@@ -1169,16 +1149,15 @@ $('update-check').addEventListener('click', () =>
     const { installed, latest } = await api('update-check');
     const newer = latest !== installed;
     $('update-status').textContent = newer
-      ? 'Disponibile la versione ' + latest + ' (installata: ' + installed + ').'
-      : 'Hai già l’ultima versione (' + installed + ').';
+      ? t('system.updates_available', { latest, installed })
+      : t('system.updates_latest', { installed });
     $('update-install').hidden = !newer;
   }),
 );
 
-// Durante l'aggiornamento il servizio si riavvia: si aspetta che torni e si ricarica la pagina.
 $('update-install').addEventListener('click', () =>
   perform($('update-install'), async () => {
-    if (!confirm('Installare la nuova versione? Loglem si riavvierà.')) return;
+    if (!confirm(t('system.updates_confirm'))) return;
     await api('update-install');
     for (let i = 0; i < 120; i++) {
       await sleep(2000);
@@ -1191,7 +1170,7 @@ $('update-install').addEventListener('click', () =>
           return;
         }
       } catch (_) {
-        $('update-status').textContent = 'Loglem si sta riavviando…';
+        $('update-status').textContent = t('system.updates_restarting');
       }
     }
   }),
@@ -1203,7 +1182,7 @@ $('config-export').addEventListener('click', () =>
     const file = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
     const link = element('a');
     link.href = URL.createObjectURL(file);
-    link.download = 'loglem-impostazioni.json';
+    link.download = 'loglem-settings.json';
     link.click();
     URL.revokeObjectURL(link.href);
   }),
@@ -1216,12 +1195,12 @@ $('config-file').addEventListener('change', async () => {
   try {
     const config = JSON.parse(await file.text());
     const count = (config.sources || []).length;
-    if (!confirm('Sostituire le impostazioni attuali con quelle del file (' + count + ' sorgenti)?')) return;
+    if (!confirm(t('system.config_confirm_import', { n: count }))) return;
     const { message } = await api('config-import', { config });
     await refresh();
     showNotice(message);
   } catch (error) {
-    showNotice(error instanceof SyntaxError ? 'Il file non è un JSON valido.' : error.message, true);
+    showNotice(error instanceof SyntaxError ? t('system.config_invalid_json') : error.message, true);
   }
 });
 
@@ -1230,18 +1209,18 @@ $('config-file').addEventListener('change', async () => {
 async function loadDiagnostics() {
   try {
     const data = await api('diagnostics');
-    $('diagnostic-path').textContent = 'File del registro: ' + data.path;
+    $('diagnostic-path').textContent = t('diagnostics.path', { path: data.path });
     const list = $('diagnostic-list');
     list.replaceChildren();
     if (data.events.length === 0) {
-      list.append(element('div', 'Nessun problema registrato. Tutto bene!', 'empty-state'));
+      list.append(element('div', t('diagnostics.empty'), 'empty-state'));
       return;
     }
     for (const event of data.events) {
       const details = element('details', undefined, 'diagnostic');
       const summary = element('summary');
       const where =
-        event.component + ' / ' + event.operation + (event.source ? ' · sorgente ' + event.source : '');
+        event.component + ' / ' + event.operation + (event.source ? t('diagnostics.source', { name: event.source }) : '');
       summary.append(
         element('strong', event.message),
         element('small', formatDate(event.timestamp) + ' · ' + where),
@@ -1258,7 +1237,7 @@ async function loadDiagnostics() {
 
 function route() {
   const [requested, id = '', scope] = location.hash.slice(1).split('/');
-  view = Object.hasOwn(PAGES, requested) ? requested : 'sources';
+  view = Object.hasOwn(PAGE_KEYS, requested) ? requested : 'sources';
 
   for (const section of document.querySelectorAll('[data-view]')) {
     section.hidden = section.dataset.view !== view;
@@ -1269,7 +1248,7 @@ function route() {
     else item.removeAttribute('aria-current');
   }
 
-  const [title, subtitle] = PAGES[view];
+  const [title, subtitle] = pageInfo(view);
   $('page-title').textContent = title;
   $('page-subtitle').textContent = subtitle;
   $('breadcrumb').textContent = title.toUpperCase();
@@ -1282,7 +1261,7 @@ function route() {
     const siteSearch = id === 'site' && scope;
     if (siteSearch && ![...$('search-site').options].some(o => o.value === scope)) {
       $('search-results').replaceChildren();
-      $('result-count').textContent = 'Gruppo non trovato';
+      $('result-count').textContent = t('site.not_found');
       return;
     }
     if (id) {
@@ -1316,7 +1295,7 @@ function route() {
       location.hash = '#sources';
       return;
     }
-    if (id) $('page-title').textContent = 'Aggiungi un log · ' + state.sites[id].name;
+    if (id) $('page-title').textContent = t('add.title_for_site', { name: siteDisplayName(state.sites[id]) });
     openAdd(id);
   } else if (view === 'settings') {
     try {
@@ -1327,12 +1306,14 @@ function route() {
     $('retention-form').hidden = !settingsSource;
     $('settings-title').textContent = settingsSource
       ? settingsSource.label || settingsSource.source
-      : 'Sorgente non trovata';
+      : t('settings.not_found');
     $('settings-back').href = settingsSource ? '#site/' + (settingsSource.site || '~') : '#sources';
-    $('settings-back').textContent = settingsSource ? '← ' + (state.sites[settingsSource.site]?.name || 'Log da sistemare') : '← Siti e server';
+    $('settings-back').textContent = settingsSource
+      ? '← ' + (state.sites[settingsSource.site] ? siteDisplayName(state.sites[settingsSource.site]) : t('common.unsorted_logs'))
+      : t('site.back');
     if (settingsSource) populateSettings();
   } else if (view === 'rules' || view === 'system') {
-    loadRulesPage().catch(e=>showNotice(e.message,true));
+    loadRulesPage().catch(e => showNotice(e.message, true));
     if (view === 'system') {
       showUpdateStatus();
       loadSystemPanels();
@@ -1341,7 +1322,6 @@ function route() {
     loadDiagnostics();
   } else if (view === 'privacy') {
     prepareProtection();
-
   } else if (view === 'stats') {
     statsSource = decodeURIComponent(id);
     loadStats();
@@ -1354,7 +1334,7 @@ function route() {
 $('new-site-form').addEventListener('submit', event => {
   event.preventDefault();
   perform(event.submitter, async () => {
-    const {site} = await api('site-add', {name: $('new-site-name').value.trim()});
+    const { site } = await api('site-add', { name: $('new-site-name').value.trim() });
     await refresh(true);
     location.hash = '#site/' + site;
   });
@@ -1386,7 +1366,6 @@ $('live').addEventListener('change', () => {
 
 // ---------- impostazioni della sorgente ----------
 
-const PERIOD_WORDS = { days: ['giorno', 'giorni'], months: ['mese', 'mesi'], years: ['anno', 'anni'] };
 const PERIOD_MAX = { days: 36500, months: 1200, years: 100 };
 
 function sourcePeriod(source) {
@@ -1394,14 +1373,20 @@ function sourcePeriod(source) {
 }
 
 function periodText(period) {
-  return period.amount + ' ' + PERIOD_WORDS[period.unit][period.amount === 1 ? 0 : 1];
+  const single = period.amount === 1;
+  const key = period.unit === 'days'
+    ? (single ? 'common.day_one' : 'common.day_many')
+    : period.unit === 'months'
+      ? (single ? 'common.month_one' : 'common.month_many')
+      : (single ? 'common.year_one' : 'common.year_many');
+  return period.amount + ' ' + t(key);
 }
 
 function readPeriod(amountId, unitId) {
   const amount = Number($(amountId).value);
   const unit = $(unitId).value;
   if (!Number.isInteger(amount) || amount < 1 || amount > PERIOD_MAX[unit]) {
-    throw new Error('Scegli una durata valida (fino a 100 anni).');
+    throw new Error(t('settings.retention_invalid'));
   }
   return { amount, unit };
 }
@@ -1409,7 +1394,7 @@ function readPeriod(amountId, unitId) {
 function requiredFolder(id) {
   const folder = $(id).value.trim();
   if (!folder) {
-    throw new Error('Indica la cartella personalizzata oppure scegli quella predefinita.');
+    throw new Error(t('settings.storage_required'));
   }
   return folder;
 }
@@ -1421,7 +1406,8 @@ function updateStorage(prefix) {
 function populateSettings() {
   const s = settingsSource;
   const period = sourcePeriod(s);
-  $('settings-owner').replaceChildren(document.createTextNode('Gruppo · ' + (state.sites[s.site]?.name || 'Log da sistemare') + ' '), assignLogButton(s));
+  const groupName = state.sites[s.site] ? siteDisplayName(state.sites[s.site]) : t('common.unsorted_logs');
+  $('settings-owner').replaceChildren(document.createTextNode(t('settings.group', { name: groupName })), assignLogButton(s));
   const isPodman = s.input.kind === 'podman';
   const hasFiles = s.input.kind === 'file' || s.input.kind === 'folder';
 
@@ -1430,7 +1416,7 @@ function populateSettings() {
   $('settings-label').value = s.label || s.source;
   $('settings-kind').value = s.log_kind || 'application';
   $('retention-days').disabled = $('retention-unit').disabled = !!s.class;
-  $('retention-class-note').textContent = s.class ? 'Durata definita dalla classe '+s.class+' in Regole e siti.' : '';
+  $('retention-class-note').textContent = s.class ? t('settings.retention_class_note', { name: s.class }) : '';
   $('retention-days').value = period.amount;
   $('retention-unit').value = period.unit;
 
@@ -1456,23 +1442,22 @@ function populateSettings() {
   if (hasFiles) refreshCleanup();
 
   updateLifecycle(s);
-  $('replacement-container').replaceChildren(new Option('Carica prima l’elenco', ''));
+  $('replacement-container').replaceChildren(new Option(t('settings.podman_load_first'), ''));
   $('reconnect-connection').value = '';
   loadAdvice(s.source, $('settings-advice'), false);
 }
 
 function updateLifecycle(s) {
-  $('lifecycle-status').textContent = 'Stato · ' + sourceBadge(s)[0];
+  $('lifecycle-status').textContent = t('settings.lifecycle_status', { status: sourceBadge(s)[0] });
   const paused = !s.enabled || s.detached;
-  $('pause-source').textContent = paused ? 'Riprendi la raccolta' : 'Metti in pausa';
+  $('pause-source').textContent = paused ? t('settings.resume_btn') : t('settings.pause_btn');
   $('detach-source').disabled = s.detached;
   $('remove-source').disabled = !paused;
   $('last-copy').hidden = !s.deleted_originals;
   $('settings-gaps').replaceChildren(...s.gaps.slice(0, 3).map(g =>
-    element('p', 'Potrebbero mancare eventi dal ' + formatDate(g.from) + ' al ' + formatDate(g.to) + '. ' + g.reason, 'card-warning')));
+    element('p', t('settings.gap_line', { from: formatDate(g.from), to: formatDate(g.to), reason: g.reason }), 'card-warning')));
 }
 
-// Per i container: dove il runtime tiene i log e come limitarli.
 async function showContainerAdvice(source) {
   const box = $('container-log-box');
   const runtime = source.input.kind;
@@ -1481,16 +1466,11 @@ async function showContainerAdvice(source) {
   try {
     const connection = source.input.connection || source.input.context || null;
     const logs = await api('container-logs', { runtime, connection, container: source.input.container });
-    $('container-log-advice').textContent = 'Driver dei log: ' + logs.driver + '. ' + logs.advice;
+    $('container-log-advice').textContent = t('settings.runtime_driver', { driver: logs.driver, advice: logs.advice });
     box.hidden = false;
-  } catch (_) {
-    // Il container potrebbe non esistere più: il resto delle impostazioni resta utilizzabile.
-  }
+  } catch (_) {}
 }
 
-
-// Raccoglie dal modulo solo ciò che serve: il percorso parte solo se è stato cambiato,
-// così una sorgente con la cartella sparita resta modificabile.
 function settingsChange() {
   const s = settingsSource;
   const customStorage = $('settings-storage').value === 'custom';
@@ -1508,7 +1488,7 @@ function settingsChange() {
   if (s.input.kind === 'file') {
     const pattern = $('rotated-pattern').value.trim();
     if (cleanRotated() && !pattern) {
-      throw new Error('Apri Avanzate e indica come riconoscere i vecchi file.');
+      throw new Error(t('settings.rotated_pattern_required'));
     }
     const usePattern = s.input.rotated_pattern || cleanRotated() || $('rotated-pattern').dataset.edited;
     if (usePattern && pattern !== (s.input.rotated_pattern || '')) change.rotated_pattern = pattern;
@@ -1528,15 +1508,13 @@ $('retention-form').addEventListener('submit', (event) => {
     const before = sourcePeriod(settingsSource);
     const changed =
       change.retention.amount !== before.amount || change.retention.unit !== before.unit;
-    const question =
-      'Impostare ' + periodText(change.retention) + '? ' +
-      'Alla prossima lettura le copie oltre questa durata saranno eliminate.';
+    const question = t('settings.retention_confirm', { period: periodText(change.retention) });
     if (changed && !confirm(question)) return;
     const warning = cleanupTurnedOn(change);
     if (warning && !confirm(warning)) return;
     await api('source-settings', change);
     await refresh(true);
-    goToSources('Impostazioni salvate.');
+    goToSources(t('common.settings_saved'));
   });
 });
 
@@ -1560,17 +1538,18 @@ $('use-suggested-pattern').onclick = () => {
   $('rotated-pattern').value = $('use-suggested-pattern').dataset.pattern;
   $('rotated-pattern').oninput();
 };
-for (const id of ['completed-dir','retention-days','retention-unit']) $(id).addEventListener('input', updateCleanupWarning);
+for (const id of ['completed-dir', 'retention-days', 'retention-unit']) $(id).addEventListener('input', updateCleanupWarning);
 function cleanupWarningText(rotated, handoff) {
   const parts = [];
-  if (rotated) parts.push('i vecchi file accanto a ' + ($('settings-source-path').value || settingsSource.input.path).split('/').pop());
+  if (rotated) parts.push(t('settings.cleanup_warn_rotated', { file: ($('settings-source-path').value || settingsSource.input.path).split('/').pop() }));
   const folder = $('completed-dir').value.trim();
-  if (handoff && !folder) return 'Scegli la cartella dei log chiusi prima di salvare.';
-  if (handoff) parts.push('i file .log in «' + folder + '»');
-  const period = {amount: Number($('retention-days').value), unit: $('retention-unit').value};
-  return 'Salvando questa scelta, Loglem potrà cancellare ' + parts.join(' e ') +
-    ' dopo aver verificato la copia e atteso 24 ore dall’ultima modifica. Il file in uso resta al suo posto.' +
-    (period.amount > 0 ? ' La copia in Loglem scade dopo ' + periodText(period) + '.' : '');
+  if (handoff && !folder) return t('settings.cleanup_choose_folder');
+  if (handoff) parts.push(t('settings.cleanup_warn_handoff', { folder }));
+  const period = { amount: Number($('retention-days').value), unit: $('retention-unit').value };
+  return t('settings.cleanup_warn_body', {
+    parts: parts.join(t('settings.cleanup_warn_and')),
+    expiry: period.amount > 0 ? t('settings.cleanup_warn_expiry', { period: periodText(period) }) : '',
+  });
 }
 function cleanupTurnedOn(change) {
   const rotated = change.remove_rotated && (!settingsSource.remove_rotated || change.rotated_pattern !== undefined || change.path);
@@ -1585,18 +1564,19 @@ function updateCleanupWarning() {
 let cleanupRequest = 0;
 async function refreshCleanup() {
   const s = settingsSource;
-  if (!s || !['file','folder'].includes(s.input.kind)) return;
+  if (!s || !['file', 'folder'].includes(s.input.kind)) return;
   const request = ++cleanupRequest;
   updateCleanupWarning();
   const field = $('rotated-pattern');
-  const body = {name:s.source, rotated:cleanRotated(), handoff:cleanFolder()};
+  const body = { name: s.source, rotated: cleanRotated(), handoff: cleanFolder() };
   if (s.input.kind === 'file' && (field.value || field.dataset.edited)) body.pattern = field.value.trim();
   try {
     const r = await api('cleanup', body);
     if (s !== settingsSource || request !== cleanupRequest) return;
-    const other = ['logrotate','program'].includes(r.system.kind);
-    $('cleanup-headline').textContent = 'Oggi Loglem ' + (s.remove_rotated || s.completed_dir ? 'può cancellare i vecchi file.' : 'conserva gli originali.') +
-      (other ? ' Gestione del programma: ' + r.system.text + '.' : ' La durata degli originali è sconosciuta.');
+    const other = ['logrotate', 'program'].includes(r.system.kind);
+    $('cleanup-headline').textContent =
+      (s.remove_rotated || s.completed_dir ? t('settings.cleanup_headline_del') : t('settings.cleanup_headline_keep')) +
+      (other ? t('settings.cleanup_program', { text: r.system.text }) : t('settings.cleanup_unknown'));
     $('cleanup-notes').replaceChildren(...r.notes.filter(n => n.level === 'warn').map(n => element('li', n.text, 'cleanup-warn')));
     if (s.input.kind !== 'file') return;
     if (!field.value && !field.dataset.edited) {
@@ -1606,9 +1586,9 @@ async function refreshCleanup() {
     const button = $('use-suggested-pattern');
     button.hidden = !r.suggested_pattern || r.suggested_pattern === field.value;
     button.dataset.pattern = r.suggested_pattern || '';
-    button.textContent = 'Usa ' + r.suggested_pattern;
-    $('matched-files').textContent = r.matching_files === null ? 'Impossibile leggere la cartella.' :
-      r.matching_files.length ? 'File trovati (fino a 12): ' + r.matching_files.join(', ') : 'Nessun vecchio file corrisponde al nome indicato.';
+    button.textContent = t('settings.cleanup_use_pattern', { pattern: r.suggested_pattern });
+    $('matched-files').textContent = r.matching_files === null ? t('settings.cleanup_unreadable') :
+      r.matching_files.length ? t('settings.cleanup_matched', { list: r.matching_files.join(', ') }) : t('settings.cleanup_none');
   } catch (error) {
     if (s === settingsSource && request === cleanupRequest) $('matched-files').textContent = error.message;
   }
@@ -1618,18 +1598,18 @@ $('pause-source').onclick = () => perform($('pause-source'), async () => {
   if (s.enabled && !s.detached) {
     $('schedule-pause').dataset.source = s.source;
     $('pause-duration').value = '60';
-    $('pause-policy').textContent = 'Durata degli originali sconosciuta. Il recupero dipende dai log ancora disponibili.';
+    $('pause-policy').textContent = t('dialog.pause.unknown');
     $('pause-dialog').showModal();
-    if (['folder','file'].includes(s.input.kind)) {
-      const r = await api('cleanup', {name:s.source});
-      if (s === settingsSource && r.system.days) $('pause-policy').textContent = 'Durata stimata degli originali: circa ' + r.system.days + ' giorni.';
+    if (['folder', 'file'].includes(s.input.kind)) {
+      const r = await api('cleanup', { name: s.source });
+      if (s === settingsSource && r.system.days) $('pause-policy').textContent = t('dialog.pause.estimated', { days: r.system.days });
     } else {
-      const policy = await api('original-retention', {name:s.source});
+      const policy = await api('original-retention', { name: s.source });
       if (s === settingsSource) $('pause-policy').textContent = policy;
     }
     return;
   }
-  await api('source-settings', {name:s.source, enabled:true});
+  await api('source-settings', { name: s.source, enabled: true });
   await refresh();
   location.hash = '#sources';
 });
@@ -1637,7 +1617,7 @@ $('schedule-pause').onsubmit = event => {
   event.preventDefault();
   perform(event.submitter, async () => {
     const minutes = Number($('pause-duration').value);
-    await api('source-settings', {name:$('schedule-pause').dataset.source, enabled:false, pause_minutes:minutes || null});
+    await api('source-settings', { name: $('schedule-pause').dataset.source, enabled: false, pause_minutes: minutes || null });
     $('pause-dialog').close();
     await refresh();
     location.hash = '#sources';
@@ -1646,10 +1626,7 @@ $('schedule-pause').onsubmit = event => {
 
 $('detach-source').addEventListener('click', () =>
   perform($('detach-source'), async () => {
-    const question =
-      'Scollegare questa sorgente? Lo storico resta disponibile e le copie scadranno ' +
-      'secondo la durata scelta.';
-    if (!confirm(question)) return;
+    if (!confirm(t('settings.detach_confirm'))) return;
     await api('source-settings', { name: settingsSource.source, detached: true });
     await refresh();
     location.hash = '#sources';
@@ -1657,21 +1634,21 @@ $('detach-source').addEventListener('click', () =>
 );
 
 $('remove-source').onclick = () => {
-  $('remove-summary').textContent = 'Stai per eliminare «' + settingsSource.label + '» e il suo storico da Loglem. Gli originali ancora presenti restano al loro posto.';
+  $('remove-summary').textContent = t('dialog.remove.summary', { name: settingsSource.label });
   $('last-copy').hidden = !settingsSource.deleted_originals;
   $('remove-dialog').showModal();
 };
-for (const id of ['remove-backup','remove-direct']) $(id).onclick = () => perform($(id), async () => {
+for (const id of ['remove-backup', 'remove-direct']) $(id).onclick = () => perform($(id), async () => {
   const backup = id === 'remove-backup';
-  if (!backup && !confirm('Eliminare definitivamente questo storico senza creare un backup?')) return;
+  if (!backup && !confirm(t('dialog.remove.confirm_direct'))) return;
   const dialog = $('remove-dialog');
   const controls = [...dialog.querySelectorAll('button')];
   controls.forEach(b => b.disabled = true);
   try {
-    const result = await api('source-remove', {name:settingsSource.source, backup});
+    const result = await api('source-remove', { name: settingsSource.source, backup });
     dialog.close();
     await refresh(true);
-    goToSources(result.backup ? 'Storico eliminato. Backup verificato in ' + result.backup : result.message);
+    goToSources(result.backup ? t('dialog.remove.done_backup', { path: result.backup }) : result.message);
   } finally {
     controls.forEach(b => b.disabled = sessionLocked);
   }
@@ -1683,7 +1660,7 @@ $('load-replacements').addEventListener('click', () =>
       $('reconnect-connection').value.trim() || settingsSource.input.connection || null;
     const data = await api('podman', { connection });
     const select = $('replacement-container');
-    select.replaceChildren(new Option('Scegli il sostituto', ''));
+    select.replaceChildren(new Option(t('settings.podman_pick'), ''));
     for (const c of data.containers) {
       select.add(new Option(c.name + ' · ' + c.id.slice(0, 12), c.id));
     }
@@ -1693,7 +1670,7 @@ $('load-replacements').addEventListener('click', () =>
 $('reconnect-source').addEventListener('click', () =>
   perform($('reconnect-source'), async () => {
     const container = $('replacement-container').value;
-    if (!container) throw new Error('Scegli il container sostitutivo.');
+    if (!container) throw new Error(t('settings.podman_pick_error'));
     await api('source-settings', {
       name: settingsSource.source,
       container,
@@ -1707,8 +1684,8 @@ $('reconnect-source').addEventListener('click', () =>
 
 // ---------- finestra «scegli una cartella» ----------
 
-let storageTarget = null; // id del campo da riempire
-let storageFolder = null; // cartella mostrata nella finestra
+let storageTarget = null;
+let storageFolder = null;
 
 async function browseStorage(path = '') {
   try {
@@ -1721,6 +1698,7 @@ async function browseStorage(path = '') {
     for (const subfolder of storageFolder.folders) {
       const button = element('button', '▱ ' + subfolder.split('/').pop());
       button.type = 'button';
+      button.title = t('tooltip.browse') + ' ' + subfolder;
       button.addEventListener('click', () => browseStorage(subfolder));
       items.append(button);
     }
@@ -1757,13 +1735,18 @@ $('reload-diagnostics').addEventListener('click', () =>
 
 window.addEventListener('hashchange', route);
 
-// Mostra chi è collegato; chi può solo consultare non vede i comandi di modifica.
+function renderUserBox(me) {
+  if (!me || !me.login) return;
+  $('user-name').textContent = me.user + (me.role === 'reader' ? ' · ' + t('common.read_only') : '');
+  $('user-box').hidden = false;
+}
+
 async function loadUser() {
   const me = await api('me');
+  currentUserInfo = me;
   if (me.role === 'reader') document.body.classList.add('reader');
-  if (!me.login) return;
-  $('user-name').textContent = me.user + (me.role === 'reader' ? ' · sola lettura' : '');
-  $('user-box').hidden = false;
+  renderUserBox(me);
+  return me;
 }
 
 $('logout').addEventListener('click', async () => {
@@ -1771,8 +1754,34 @@ $('logout').addEventListener('click', async () => {
   location.reload();
 });
 
+window.addEventListener('loglem:language-changed', () => {
+  adviceCache.clear();
+  lastSignature = '';
+  detailSignature = '';
+  previewSignature = '';
+  copyScope = '';
+  if (state.version) $('version').textContent = t('sidebar.version', { version: state.version });
+  if (state.archive_directory) {
+    $('connection-status').textContent = t('sidebar.connected');
+    $('footer-status').textContent = t('footer.running');
+  }
+  if (currentUserInfo) renderUserBox(currentUserInfo);
+  if (state.sources) {
+    syncSourceSelect();
+    renderProblems(state.problems || []);
+    renderLive();
+    route();
+  }
+});
+
 window.addEventListener('DOMContentLoaded', async () => {
-  await loadUser().catch(() => {});
+  const me = await loadUser().catch(() => null);
+  await initI18n({
+    serverLanguage: me?.language || null,
+    showPickerIfUnset: true,
+    allowServerPersist: me?.role !== 'reader',
+  });
+  if (me) renderUserBox(me);
   await refresh();
   route();
   setInterval(() => refresh('poll'), REFRESH_MS);

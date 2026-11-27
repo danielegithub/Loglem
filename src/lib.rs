@@ -19,6 +19,7 @@ pub mod findings;
 pub mod formats;
 pub mod health;
 mod http;
+pub mod i18n;
 pub mod inventory;
 pub mod logrotate;
 pub mod management;

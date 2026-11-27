@@ -131,12 +131,14 @@ pub(crate) fn checked_limit(n: u64) -> Result<u16> {
     ensure!((1..=1000).contains(&n), "Il limite va da 1 a 1000");
     Ok(n as u16)
 }
-fn help(path: &str) -> Option<&'static str> {
+/// Il file può arrivare con fine riga CRLF (Git per Windows converte i file di testo).
+fn help(path: &str) -> Option<String> {
     include_str!("cli_help.txt")
+        .replace("\r\n", "\n")
         .split("\n@@\n")
         .filter_map(|s| s.split_once('\n'))
         .find(|(k, _)| *k == path)
-        .map(|(_, v)| v)
+        .map(|(_, v)| v.to_owned())
 }
 pub fn parse() -> Result<Option<crate::cli::Cli>> {
     let mut data_dir = std::env::var_os("LOGLEM_DATA_DIR").map(PathBuf::from);

@@ -41,7 +41,7 @@ async function saveRule(values) {
   await api('rule-change', values);
   await refresh();
   await loadRulesPage();
-  showNotice('Impostazioni salvate.');
+  showNotice(t('common.settings_saved'));
 }
 
 function ruleFact(list, label, value) {
@@ -57,29 +57,29 @@ function sourceRuleCard(source, backup) {
   const card = element('article', undefined, 'source-rule-card');
   const name = element('h3');
   name.append(link(source.label || source.source, '#settings/' + source.source, 'text-link'));
-  const group = state.sites[source.site]?.name || 'Log da sistemare';
-  card.append(name, element('p', group + ' · ' + (source.class || 'Regola individuale'), 'muted'));
+  const group = state.sites[source.site] ? siteDisplayName(state.sites[source.site]) : t('common.unsorted_logs');
+  card.append(name, element('p', group + ' · ' + (source.class || t('common.individual_rule')), 'muted'));
 
   const summary = element('dl', undefined, 'rule-summary');
-  ruleFact(summary, 'Conservazione', periodText(sourcePeriod(source)));
-  ruleFact(summary, 'Prima riga archiviata', source.earliest ? formatDate(source.earliest) : 'Nessuna riga');
-  ruleFact(summary, 'Spazio archivio', formatSize(source.archive_bytes));
+  ruleFact(summary, t('rules.fact.retention'), periodText(sourcePeriod(source)));
+  ruleFact(summary, t('rules.fact.first_line'), source.earliest ? formatDate(source.earliest) : t('rules.fact.no_lines'));
+  ruleFact(summary, t('rules.fact.space'), formatSize(source.archive_bytes));
   card.append(summary);
 
   const details = element('details');
-  details.append(element('summary', 'Percorsi e dettagli della regola'));
+  details.append(element('summary', t('rules.fact.details')));
   const facts = element('dl', undefined, 'rule-details');
-  ruleFact(facts, 'Origine del log', element('code', source.origin));
-  ruleFact(facts, 'Archivio di Loglem', element('code', source.archive));
-  if (rule?.reason) ruleFact(facts, 'Motivo della conservazione', rule.reason);
-  if (rule?.max_mb) ruleFact(facts, 'Quota della classe', rule.max_mb + ' MiB');
-  ruleFact(facts, 'Cifratura archivio', 'SQLite in chiaro');
-  ruleFact(facts, 'Modalità prova', source.proof ? (source.proof.tsa ? 'Sigillo e marca temporale configurata' : 'Sigillo giornaliero') : 'Disattivata');
-  ruleFact(facts, 'Backup', backup && (!backup.classes_only || rule?.backup) ? 'OpenPGP · ogni ' + backup.hours + ' ore' : 'Non programmato');
+  ruleFact(facts, t('rules.fact.origin'), element('code', source.origin));
+  ruleFact(facts, t('rules.fact.archive'), element('code', source.archive));
+  if (rule?.reason) ruleFact(facts, t('rules.fact.reason'), rule.reason);
+  if (rule?.max_mb) ruleFact(facts, t('rules.fact.quota'), rule.max_mb + ' MiB');
+  ruleFact(facts, t('rules.fact.encryption'), t('rules.fact.plaintext'));
+  ruleFact(facts, t('rules.fact.proof'), source.proof ? (source.proof.tsa ? t('rules.fact.proof_tsa') : t('rules.fact.proof_seal')) : t('rules.fact.proof_off'));
+  ruleFact(facts, t('rules.fact.backup'), backup && (!backup.classes_only || rule?.backup) ? t('rules.fact.backup_every', { hours: backup.hours }) : t('rules.fact.backup_none'));
   details.append(facts);
   details.addEventListener('toggle', () => {
     if (details.open && !facts.dataset.originals) {
-      ruleFact(facts, 'Gestione degli originali', originalRetentionNote(source.input, source));
+      ruleFact(facts, t('rules.fact.originals'), originalRetentionNote(source.input, source));
       facts.dataset.originals = 'loaded';
     }
   });
@@ -94,34 +94,34 @@ async function loadRulesPage() {
   const config = policyState.rules.remote;
   options('assign-source', sources);
   options('proof-source', sources);
-  options('alert-source', [['', 'Tutte le sorgenti'], ...sources]);
-  options('assign-class', [['', 'Regola individuale'], ...classes.map((n) => [n, n])]);
+  options('alert-source', [['', t('logs.all_sources')], ...sources]);
+  options('assign-class', [['', t('common.individual_rule')], ...classes.map((n) => [n, n])]);
   options('class-picker', [
-    ['', 'Nuova classe'],
+    ['', t('rules.new_class')],
     ...classes.map((n) => [n, n]),
     ...Object.keys(classTemplates)
       .filter((n) => !classes.includes(n))
-      .map((n) => [n, 'Modello · ' + n]),
+      .map((n) => [n, t('rules.template_prefix', { name: n })]),
   ]);
   $('known-sites').replaceChildren(
-    ...orderedSites().map(s => new Option(s.name, siteInputValue(s))),
+    ...orderedSites().map(s => new Option(siteDisplayName(s), siteInputValue(s))),
   );
   $('total-quota').value = policyState.rules.max_mb;
   populateClass();
   populateAssignment();
   populateProof();
   const cards = state.sources.map(source => sourceRuleCard(source, config));
-  $('source-rules').replaceChildren(...(cards.length ? cards : [element('p', 'Nessun log configurato.')]));
+  $('source-rules').replaceChildren(...(cards.length ? cards : [element('p', t('rules.none'))]));
   $('alert-list').replaceChildren(
     ...policyState.alerts.map((r) => {
       const line = element('p');
       const detail =
         r.kind === 'pattern'
-          ? r.text + ' · ' + r.count + ' in ' + r.minutes + ' min'
+          ? r.text + ' · ' + r.count + ' / ' + r.minutes + ' min'
           : r.megabytes + ' MiB';
       line.append(
         element('span', r.name + ' · ' + detail + ' '),
-        actionButton('Rimuovi', () => saveRule({ action: 'remove_alert', name: r.name })),
+        actionButton(t('common.remove'), () => saveRule({ action: 'remove_alert', name: r.name })),
       );
       return line;
     }),
@@ -135,8 +135,8 @@ async function loadRulesPage() {
 }
 function showBackupStatus(s) {
   $('backup-status').textContent =
-    (s.message || 'Nessun trasferimento registrato') +
-    (s.success ? ' · ultimo verificato ' + new Date(s.success * 1000).toLocaleString('it-IT') : '');
+    (s.message || t('rules.backup_none_yet')) +
+    (s.success ? t('rules.backup_last_ok', { date: new Date(s.success * 1000).toLocaleString(getLocale()) }) : '');
 }
 function populateAssignment() {
   const s = state.sources.find((s) => s.source === $('assign-source').value);
@@ -148,7 +148,7 @@ function populateProof() {
   const s = state.sources.find((s) => s.source === $('proof-source').value);
   $('proof-on').checked = !!s?.proof;
   $('proof-tsa').value = s?.proof?.tsa || '';
-  $('proof-report').textContent = s?.class ? 'Modalità definita dalla classe ' + s.class : '';
+  $('proof-report').textContent = s?.class ? t('rules.proof_by_class', { name: s.class }) : '';
   for (const control of [
     $('proof-on'),
     $('proof-tsa'),
@@ -185,9 +185,7 @@ submitForm('class-form', async () => {
   const name = $('class-name').value.trim();
   if (
     state.sources.some((s) => s.class === name) &&
-    !confirm(
-      'Applicare durata, sigilli, mascheramento e quota a tutte le sorgenti della classe? I dati rimossi non sono recuperabili da Loglem.',
-    )
+    !confirm(t('rules.confirm_class'))
   )
     return;
   await saveRule({
@@ -217,22 +215,14 @@ submitForm('assignment', () => {
   if (
     cls &&
     cls !== state.sources.find((s) => s.source === source)?.class &&
-    !confirm(
-      'Applicare alla sorgente le regole di conservazione e trattamento della classe ' + cls + '?',
-    )
+    !confirm(t('rules.confirm_assign', { name: cls }))
   )
     return;
   return saveRule({ action: 'assign', source, site: $('assign-site').value, class: cls || null });
 });
 submitForm('quota-form', () => {
   const max_mb = Number($('total-quota').value);
-  if (
-    max_mb &&
-    !confirm(
-      'Applicare la quota? Se necessario saranno eliminate le righe più vecchie degli archivi senza sigilli.',
-    )
-  )
-    return;
+  if (max_mb && !confirm(t('rules.confirm_quota'))) return;
   return saveRule({ action: 'space', max_mb });
 });
 submitForm('proof-form', () =>
@@ -253,7 +243,7 @@ $('alert-kind').onchange = () => {
   const pattern = $('alert-kind').value === 'pattern';
   $('alert-text-label').hidden = $('alert-time-label').hidden = !pattern;
   $('alert-text').required = pattern;
-  $('alert-threshold').textContent = pattern ? 'Numero di occorrenze' : 'Soglia in MiB';
+  $('alert-threshold').textContent = pattern ? t('system.alerts_threshold_count') : t('system.alerts_threshold_mb');
   $('alert-source').disabled = $('alert-kind').value === 'free_space';
 };
 submitForm('alert-form', () => {
@@ -295,26 +285,26 @@ $('backup-refresh').onclick = () =>
   perform($('backup-refresh'), async () => showBackupStatus((await api('rules')).backup_status));
 $('scan-server').onclick = () =>
   perform($('scan-server'), async () => {
-    $('map-notes').textContent = 'Scansione in corso…';
+    $('map-notes').textContent = t('inventory.scanning');
     const map = await api('inventory');
     serverMap = map.items;
-    $('map-notes').textContent = [serverMap.length + ' sorgenti individuate', ...map.notes].join(
+    $('map-notes').textContent = [t('inventory.found', { n: serverMap.length }), ...map.notes].join(
       ' · ',
     );
     renderMap();
   });
 $('only-unlinked').onchange = renderMap;
 function measureSize(item) {
-  if (!['journal', 'podman', 'docker'].includes(item.kind)) return 'Non disponibile';
+  if (!['journal', 'podman', 'docker'].includes(item.kind)) return t('common.unavailable');
   const result = element('span');
   result.append(
-    actionButton('Misura messaggi', async () => {
+    actionButton(t('inventory.measure_btn'), async () => {
       const measured = await api('inventory-size', {
         kind: item.kind,
         journal: item.journal,
         container: item.container,
       });
-      result.textContent = formatSize(measured.bytes) + ' di messaggi leggibili';
+      result.textContent = t('inventory.measured', { size: formatSize(measured.bytes) });
     }),
   );
   return result;
@@ -326,10 +316,10 @@ function renderMap() {
       i.program,
       i.path || i.name,
       i.bytes == null ? measureSize(i) : formatSize(i.bytes),
-      i.connected.join(', ') || 'Da collegare',
+      i.connected.join(', ') || t('inventory.to_connect'),
       i.connected.length
         ? ''
-        : actionButton('Collega', () => {
+        : actionButton(t('inventory.connect_btn'), () => {
             const source = { kind: i.kind };
             if (i.path) source.path = i.path;
             if (i.container) source.container = i.container;
@@ -337,7 +327,7 @@ function renderMap() {
             return addFromMap(source, i.program + ' · ' + (i.path || i.name));
           }),
     ]);
-  tabulate('map-result', ['Tipo', 'Percorso o nome', 'Spazio originale', 'Collegamenti', ''], rows);
+  tabulate('map-result', [t('inventory.col.type'), t('inventory.col.path'), t('inventory.col.space'), t('inventory.col.links'), ''], rows);
 }
 for (const id of ['search-site', 'search-question'])
   $(id).onchange = () => {

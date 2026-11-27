@@ -66,6 +66,12 @@ pub fn validate(config: &Config) -> Result<()> {
     config.rules.validate(&config.sources)?;
     config.access.validate()?;
     config.alerts.validate()?;
+    if let Some(lang) = &config.language {
+        ensure!(
+            crate::i18n::is_supported(lang),
+            "Unsupported language {lang}"
+        );
+    }
     if !(1..=3600).contains(&config.poll_seconds) {
         bail!("Polling must be between 1 and 3600 seconds");
     }
@@ -494,6 +500,12 @@ mod tests {
     fn migrates_sites_and_calendar_periods_without_rewriting_archives() -> Result<()> {
         let data = tempfile::tempdir()?;
         let dir = data.path();
+        // Un percorso assoluto vale per il sistema su cui gira il test.
+        let log_folder = if cfg!(windows) {
+            r"C:\logs\myapp"
+        } else {
+            "/var/log/myapp"
+        };
         let mut sources = Vec::new();
         for (index, name) in ["example.com", "My project", "My project", "server", ""]
             .iter()
@@ -501,7 +513,7 @@ mod tests {
         {
             sources.push(json!({
                 "id": format!("log{index}"), "site": name, "kind": "folder",
-                "path": "/var/log/myapp", "log_kind": "generic",
+                "path": log_folder, "log_kind": "generic",
                 "retention_days": 42, "enabled": true
             }));
         }

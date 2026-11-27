@@ -365,6 +365,10 @@ fn serve_static(stream: TcpStream, route: &str, csrf: Option<&str>) -> Result<()
             "text/html; charset=utf-8",
             include_bytes!("../web/login.html").as_slice().into(),
         ),
+        ("/i18n.js", _) => (
+            "application/javascript; charset=utf-8",
+            include_bytes!("../web/i18n.js").as_slice().into(),
+        ),
         ("/copies.js", _) => (
             "application/javascript; charset=utf-8",
             include_bytes!("../web/copies.js").as_slice().into(),
@@ -393,6 +397,13 @@ fn serve_static(stream: TcpStream, route: &str, csrf: Option<&str>) -> Result<()
             "text/css; charset=utf-8",
             include_bytes!("../web/style.css").as_slice().into(),
         ),
+        (path, _) if path.starts_with("/i18n/") && path.ends_with(".json") => {
+            let code = &path[6..path.len() - 5];
+            let Some(json) = crate::i18n::ui_catalog(code) else {
+                return respond(stream, 404, "text/plain", b"Not found");
+            };
+            ("application/json; charset=utf-8", json.as_bytes().into())
+        }
         _ => return respond(stream, 404, "text/plain", b"Not found"),
     };
     respond(stream, 200, content_type, &body)
@@ -406,7 +417,16 @@ fn advice_route(route: &str, app: &App, body: &Value, who: &str) -> Result<Value
     let name = text(body, "name")?;
     let who = format!("web:{who}");
     match route {
-        "/api/advice" => crate::advice::report(&app.dir, name, crate::advice::DEFAULT_LANGUAGE),
+        "/api/advice" => {
+            let lang = body
+                .get("language")
+                .and_then(Value::as_str)
+                .filter(|code| crate::i18n::is_supported(code))
+                .map(str::to_owned)
+                .or_else(|| config::load(&app.dir).ok().and_then(|c| c.language))
+                .unwrap_or_else(|| crate::advice::DEFAULT_LANGUAGE.to_owned());
+            crate::advice::report(&app.dir, name, &lang)
+        }
         "/api/advice-apply" => {
             crate::advice::apply(&app.dir, name, text(body, "id")?, &who)?;
             app.worker.request();
@@ -778,6 +798,7 @@ fn handle(stream: TcpStream, app: &App, address: &str) -> Result<()> {
             "login": login,
             "user": session.as_ref().map(|s| s.user.clone()),
             "role": role.unwrap_or(access::Role::Admin),
+            "language": config::load(&app.dir).ok().and_then(|c| c.language),
         })),
         "/api/erase-preview" | "/api/erase" | "/api/export" | "/api/audit" => {
             data_rights(route, app, &body, &who)
@@ -900,6 +921,15 @@ fn api(route: &str, app: &App, body: Value) -> Result<Value> {
             });
             Ok(json!({"message":"Trasferimento richiesto. Consulta l’esito del backup."}))
         }
+        "/api/language" => {
+            let lang = text(&body, "language")?;
+            anyhow::ensure!(crate::i18n::is_supported(lang), "Unsupported language");
+            config::edit(dir, |cfg| {
+                cfg.language = Some(lang.to_owned());
+                Ok(())
+            })?;
+            Ok(json!({"language": lang}))
+        }
         "/api/status" => {
             let progress = app.worker.progress();
             if body.get("generation").and_then(Value::as_u64) == Some(progress.generation) {
@@ -920,6 +950,7 @@ fn api(route: &str, app: &App, body: Value) -> Result<Value> {
                 "originals": originals,
                 "archive_directory": dir,
                 "version": crate::VERSION,
+                "language": config::load(dir).ok().and_then(|c| c.language),
                 "collection": app.worker.progress(),
                 "problems": problems,
                 "live": live(app)?,

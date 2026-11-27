@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="loglem-token" content="__LOGLEM_TOKEN__" />
-    <title>Loglem · Siti</title>
+    <title>Loglem</title>
     <link rel="stylesheet" href="style.css" />
+    <script src="i18n.js" defer></script>
     <script src="copies.js" defer></script>
     <script src="app.js" defer></script>
     <script src="rules.js" defer></script>
@@ -13,56 +14,68 @@
     <script src="add.js" defer></script>
   </head>
   <body>
+    <dialog id="language-dialog" aria-labelledby="language-dialog-title">
+      <h2 id="language-dialog-title" data-i18n="lang.picker_title">Choose language</h2>
+      <p class="muted" data-i18n="lang.picker_subtitle">You can change the language at any time from the sidebar.</p>
+      <div id="language-picker-grid" class="lang-grid"></div>
+      <div class="wizard-actions">
+        <button id="language-picker-confirm" type="button" class="primary" data-i18n="lang.confirm" data-i18n-title="tooltip.next">Continue</button>
+      </div>
+    </dialog>
     <dialog id="session-block" aria-labelledby="session-title">
-      <h2 id="session-title">Ricollega questa pagina</h2><p id="session-message"></p>
-      <button id="retry-session" type="button" class="primary">Ricarica la pagina</button>
+      <h2 id="session-title" data-i18n="session.title">Reconnect this page</h2><p id="session-message"></p>
+      <button id="retry-session" type="button" class="primary" data-i18n="session.reload" data-i18n-title="tooltip.refresh">Reload page</button>
     </dialog>
     <dialog id="assign-dialog" aria-labelledby="move-title">
-      <form id="move-log"><h2 id="move-title">Assegna il log</h2>
-        <p id="move-name"></p><label>Destinazione <select id="move-site" required></select></label>
-        <p>Lo storico e le impostazioni di raccolta restano disponibili nella nuova scheda.</p>
-        <button type="submit" class="primary">Assegna</button> <button type="button" data-close>Chiudi</button>
+      <form id="move-log"><h2 id="move-title" data-i18n="dialog.assign.title">Assign log</h2>
+        <p id="move-name"></p><label><span data-i18n="dialog.assign.dest">Destination</span> <select id="move-site" required></select></label>
+        <p data-i18n="dialog.assign.note">History and collection settings remain available in the new tab.</p>
+        <button type="submit" class="primary" data-i18n="dialog.assign.submit" data-i18n-title="tooltip.save">Assign</button> <button type="button" data-close data-i18n="common.close" data-i18n-title="tooltip.cancel">Close</button>
       </form>
     </dialog>
     <dialog id="pause-dialog" aria-labelledby="pause-title">
-      <form id="schedule-pause"><h2 id="pause-title">Metti in pausa la raccolta</h2>
-        <p id="pause-policy"></p><p>Il programma continuerà a scrivere. Se cancella degli originali prima della ripresa, quegli eventi potrebbero mancare nello storico.</p>
-        <label>Quando deve riprendere Loglem?
-          <select id="pause-duration"><option value="60">Tra un’ora</option><option value="1440">Tra un giorno</option><option value="10080">Tra una settimana</option><option value="">Quando premo Riprendi</option></select>
-        </label><button type="submit" class="primary">Conferma pausa</button> <button type="button" data-close>Annulla</button>
+      <form id="schedule-pause"><h2 id="pause-title" data-i18n="dialog.pause.title">Pause collection</h2>
+        <p id="pause-policy"></p><p data-i18n="dialog.pause.note">The program will keep writing. If it deletes originals before resuming, those events may be missing from history.</p>
+        <label><span data-i18n="dialog.pause.when">When should Loglem resume?</span>
+          <select id="pause-duration"><option value="60" data-i18n="dialog.pause.1h">In one hour</option><option value="1440" data-i18n="dialog.pause.1d">In one day</option><option value="10080" data-i18n="dialog.pause.1w">In one week</option><option value="" data-i18n="dialog.pause.manual">When I press Resume</option></select>
+        </label><button type="submit" class="primary" data-i18n="dialog.pause.confirm" data-i18n-title="tooltip.pause">Confirm pause</button> <button type="button" data-close data-i18n="common.cancel" data-i18n-title="tooltip.cancel">Cancel</button>
       </form>
     </dialog>
     <dialog id="remove-dialog" aria-labelledby="remove-title">
-      <h2 id="remove-title">Elimina il log da Loglem</h2><p id="remove-summary"></p>
-      <p id="last-copy" class="cleanup-warning" hidden>Loglem ha già cancellato alcuni file originali dopo averli archiviati. Questo archivio potrebbe contenerne l’ultima copia.</p>
-      <p>Il backup include configurazione e archivi di Loglem. Lo troverai nella cartella <code>backups</code> dei dati di Loglem. La cancellazione parte solo dopo la verifica.</p>
-      <button id="remove-backup" type="button" class="primary">Crea e verifica un backup, poi elimina</button>
-      <button id="remove-direct" type="button" class="danger">Elimina senza backup</button> <button type="button" data-close>Annulla</button>
+      <h2 id="remove-title" data-i18n="dialog.remove.title">Delete log from Loglem</h2><p id="remove-summary"></p>
+      <p id="last-copy" class="cleanup-warning" hidden data-i18n="dialog.remove.last_copy">Loglem has already deleted some original files after archiving them. This archive may contain the last copy.</p>
+      <p data-i18n="dialog.remove.backup_note">The backup includes Loglem configuration and archives in the backups folder. Deletion starts only after verification.</p>
+      <button id="remove-backup" type="button" class="primary" data-i18n="dialog.remove.with_backup" data-i18n-title="tooltip.delete_backup">Create and verify a backup, then delete</button>
+      <button id="remove-direct" type="button" class="danger" data-i18n="dialog.remove.without_backup" data-i18n-title="tooltip.delete">Delete without backup</button> <button type="button" data-close data-i18n="common.cancel" data-i18n-title="tooltip.cancel">Cancel</button>
     </dialog>
     <aside class="sidebar">
       <a class="brand" href="#sources">
         <span class="brand-icon">L</span>
         <span>Loglem<small>Lightweight Event Manager</small></span>
       </a>
-      <p class="nav-label">MENU</p>
-      <nav aria-label="Navigazione principale">
-        <a href="#sources" data-nav="sources"><span aria-hidden="true">◫</span> Siti e server</a>
-        <a href="#logs" data-nav="logs"><span aria-hidden="true">≡</span> Esplora i log</a>
-        <a href="#add" data-nav="add" class="admin-only"><span aria-hidden="true">＋</span> Aggiungi un log</a>
-        <a href="#rules" data-nav="rules" class="admin-only"><span aria-hidden="true">▤</span> Regole e siti</a>
-        <a href="#inventory" data-nav="inventory" class="admin-only"><span aria-hidden="true">⌖</span> Mappa del server</a>
-        <a href="#diagnostics" data-nav="diagnostics"><span aria-hidden="true">⌁</span> Problemi</a>
-        <a href="#privacy" data-nav="privacy" class="admin-only"><span aria-hidden="true">⚖</span> Dati personali</a>
-        <a href="#system" data-nav="system" class="admin-only"><span aria-hidden="true">⚙</span> Sistema</a>
+      <p class="nav-label" data-i18n="nav.menu">MENU</p>
+      <nav data-i18n-aria="nav.aria" aria-label="Main navigation">
+        <a href="#sources" data-nav="sources"><span aria-hidden="true">◫</span> <em data-i18n="nav.sources" style="font-style:normal">Sites &amp; server</em></a>
+        <a href="#logs" data-nav="logs"><span aria-hidden="true">≡</span> <em data-i18n="nav.logs" style="font-style:normal">Explore logs</em></a>
+        <a href="#add" data-nav="add" class="admin-only"><span aria-hidden="true">＋</span> <em data-i18n="nav.add" style="font-style:normal">Add a log</em></a>
+        <a href="#rules" data-nav="rules" class="admin-only"><span aria-hidden="true">▤</span> <em data-i18n="nav.rules" style="font-style:normal">Rules &amp; sites</em></a>
+        <a href="#inventory" data-nav="inventory" class="admin-only"><span aria-hidden="true">⌖</span> <em data-i18n="nav.inventory" style="font-style:normal">Server map</em></a>
+        <a href="#diagnostics" data-nav="diagnostics"><span aria-hidden="true">⌁</span> <em data-i18n="nav.diagnostics" style="font-style:normal">Problems</em></a>
+        <a href="#privacy" data-nav="privacy" class="admin-only"><span aria-hidden="true">⚖</span> <em data-i18n="nav.privacy" style="font-style:normal">Personal data</em></a>
+        <a href="#system" data-nav="system" class="admin-only"><span aria-hidden="true">⚙</span> <em data-i18n="nav.system" style="font-style:normal">System</em></a>
       </nav>
       <div class="sidebar-bottom">
-        <span class="connection-dot"></span> <span id="connection-status">Connessione…</span>
-        <small id="last-reading">Ultima lettura: —</small>
-        <small id="version">Versione</small>
-        <small class="data-dir">Dati in: <span id="data-dir">…</span></small>
+        <span class="connection-dot"></span> <span id="connection-status" data-i18n="sidebar.connecting">Connecting…</span>
+        <small id="last-reading">—</small>
+        <small id="version" data-i18n="sidebar.version_label">Version</small>
+        <small class="data-dir"><span data-i18n="sidebar.data_in">Data in:</span> <span id="data-dir">…</span></small>
+        <div class="lang-box">
+          <label for="lang-select" data-i18n="lang.label">Language</label>
+          <select id="lang-select" data-i18n-aria="lang.label" aria-label="Language"></select>
+        </div>
         <div id="user-box" class="user-box" hidden>
           <span id="user-name"></span>
-          <button id="logout" type="button">Esci</button>
+          <button id="logout" type="button" data-i18n="nav.logout" data-i18n-title="tooltip.logout">Sign out</button>
         </div>
       </div>
     </aside>
@@ -70,11 +83,11 @@
     <main>
       <header class="page-header">
         <div>
-          <p class="eyebrow">LOGLEM / <span id="breadcrumb">SITI</span></p>
-          <h1 id="page-title">Siti e progetti</h1>
+          <p class="eyebrow">LOGLEM / <span id="breadcrumb">SITES</span></p>
+          <h1 id="page-title">Sites &amp; server</h1>
           <p id="page-subtitle"></p>
         </div>
-        <a class="button primary admin-only" id="header-add" href="#new-site">＋ Nuovo sito</a>
+        <a class="button primary admin-only" id="header-add" href="#new-site" data-i18n="header.new_site">＋ New site</a>
       </header>
 
       <div id="problems" class="problems" role="alert" hidden></div>
@@ -83,41 +96,41 @@
       <!-- Sorgenti -->
       <section id="view-sources" data-view="sources">
         <div class="summary-grid">
-          <div><span>Sorgenti collegate</span><strong id="source-count">—</strong></div>
-          <div><span>Righe salvate</span><strong id="entry-count">—</strong></div>
-          <div><span>Spazio occupato</span><strong id="archive-size">—</strong></div>
-          <div id="card-uptime"><span>Loglem</span><strong id="uptime">—</strong></div>
-          <div id="card-check"><span>Ultimo controllo</span><strong id="last-check">—</strong></div>
-          <div id="card-alerts"><span>Avvisi aperti</span><strong id="open-alerts">—</strong></div>
+          <div><span data-i18n="summary.sources">Connected sources</span><strong id="source-count">—</strong></div>
+          <div><span data-i18n="summary.entries">Saved lines</span><strong id="entry-count">—</strong></div>
+          <div><span data-i18n="summary.space">Used space</span><strong id="archive-size">—</strong></div>
+          <div id="card-uptime"><span data-i18n="summary.uptime">Loglem up for</span><strong id="uptime">—</strong></div>
+          <div id="card-check"><span data-i18n="summary.last_check">Last check</span><strong id="last-check">—</strong></div>
+          <div id="card-alerts"><span data-i18n="summary.open_alerts">Open alerts</span><strong id="open-alerts">—</strong></div>
         </div>
         <div class="section-heading">
-          <h2>I tuoi siti e il server</h2>
-          <button id="collect" class="admin-only">↻ Leggi adesso</button>
+          <h2 data-i18n="sources.heading">Your sites and server</h2>
+          <button id="collect" class="admin-only" data-i18n="sources.collect_now" data-i18n-title="tooltip.collect">↻ Read now</button>
         </div>
         <p class="muted" id="collection-status"></p>
-        <div id="source-list" class="source-grid"><p>Caricamento…</p></div>
+        <div id="source-list" class="source-grid"><p data-i18n="common.loading">Loading…</p></div>
       </section>
 
       <section data-view="new-site" hidden>
         <form id="new-site-form" class="panel">
-          <label for="new-site-name">Nome del sito o progetto</label>
+          <label for="new-site-name" data-i18n="new_site.name_label">Site or project name</label>
           <input id="new-site-name" maxlength="200" placeholder="example.com" required />
           <div class="wizard-actions">
-            <a class="button" href="#sources">Annulla</a>
-            <button type="submit" class="primary">Crea sito</button>
+            <a class="button" href="#sources" data-i18n="common.cancel">Cancel</a>
+            <button type="submit" class="primary" data-i18n="new_site.create" data-i18n-title="tooltip.save">Create site</button>
           </div>
         </form>
       </section>
 
       <section data-view="site" hidden>
-        <a href="#sources" class="text-link">← Siti e server</a>
+        <a href="#sources" class="text-link" data-i18n="site.back">← Sites &amp; server</a>
         <div id="site-actions" class="row site-actions"></div>
         <section id="site-storage" class="panel" hidden>
-          <h2>Copie e doppioni</h2>
+          <h2 data-i18n="site.copies_heading">Copies &amp; duplicates</h2>
           <p id="site-space" role="status"></p>
           <div class="row">
-            <button id="site-scan" class="admin-only" type="button">Cerca doppioni anche fuori da Loglem</button>
-            <button id="site-recount" type="button">Aggiorna conteggio</button>
+            <button id="site-scan" class="admin-only" type="button" data-i18n="site.scan_external" data-i18n-title="tooltip.copies">Find duplicates outside Loglem too</button>
+            <button id="site-recount" type="button" data-i18n="site.recount" data-i18n-title="tooltip.refresh">Refresh count</button>
           </div>
           <details id="site-matches" hidden>
             <summary id="site-match-count"></summary>
@@ -127,7 +140,7 @@
         <div id="site-logs" class="table-scroll"></div>
         <div id="advice-panel" class="panel advice" hidden></div>
         <section id="site-preview" class="panel" hidden>
-          <h2>Righe più recenti</h2>
+          <h2 data-i18n="site.recent_heading">Most recent lines</h2>
           <div id="site-recent"></div>
         </section>
       </section>
@@ -136,73 +149,72 @@
       <section id="view-logs" data-view="logs" hidden>
         <form id="search-form" class="panel filters">
           <div class="filter-dates">
-            <label>Sito o server <select id="search-site"><option value="">Tutti i gruppi</option></select></label>
-            <label>Log <select id="search-source"><option value="">Tutte le sorgenti</option></select></label>
+            <label><span data-i18n="logs.site_label">Site or server</span> <select id="search-site"><option value="" data-i18n="logs.all_groups">All groups</option></select></label>
+            <label><span data-i18n="logs.source_label">Log</span> <select id="search-source"><option value="" data-i18n="logs.all_sources">All sources</option></select></label>
           </div>
           <div class="filter-main">
-            <label>Domanda <select id="search-question"><option value="">Ricerca libera</option><option value="admin">Accessi riusciti al server (SSH, sudo, su, login)</option><option value="cron">Errori segnalati da cron</option><option value="5xx">Richieste HTTP con risposta 5xx</option><option value="404">IP con più risposte 404</option></select></label>
+            <label><span data-i18n="logs.question_label">Question</span> <select id="search-question"><option value="" data-i18n="logs.q_free">Free search</option><option value="admin" data-i18n="logs.q_admin">Successful server logins (SSH, sudo, su, login)</option><option value="cron" data-i18n="logs.q_cron">Errors reported by cron</option><option value="5xx" data-i18n="logs.q_5xx">HTTP requests with 5xx response</option><option value="404" data-i18n="logs.q_404">IPs with most 404 responses</option></select></label>
             <div class="field grow">
-              <label for="search-text">Cerca nel testo</label>
-              <input id="search-text" placeholder="Una parola, un errore, un indirizzo IP…" />
+              <label for="search-text" data-i18n="logs.search_text">Search text</label>
+              <input id="search-text" data-i18n-placeholder="logs.search_placeholder" placeholder="A word, an error, an IP address…" />
             </div>
-            <button class="primary" type="submit">Cerca</button>
-            <button id="clear-search" type="button">Azzera</button>
+            <button class="primary" type="submit" data-i18n="logs.search_btn" data-i18n-title="tooltip.search">Search</button>
+            <button id="clear-search" type="button" data-i18n="logs.clear_btn" data-i18n-title="tooltip.reset">Reset</button>
           </div>
           <div class="filter-dates">
             <div class="field">
-              <label for="search-from">Dal giorno (UTC)</label>
+              <label for="search-from" data-i18n="logs.from_day">From day (UTC)</label>
               <input id="search-from" type="date" />
             </div>
             <div class="field">
-              <label for="search-to">Al giorno, incluso (UTC)</label>
+              <label for="search-to" data-i18n="logs.to_day">To day, inclusive (UTC)</label>
               <input id="search-to" type="date" />
             </div>
           </div>
           <div class="filter-options">
-            <div class="severity-filter" role="group" aria-label="Gravità da mostrare">
-              <span class="severity-title">Mostra</span>
+            <div class="severity-filter" role="group" data-i18n-aria="logs.severity_aria" aria-label="Severity to show">
+              <span class="severity-title" data-i18n="logs.show">Show</span>
               <label class="level-check level-info">
-                <input type="checkbox" id="show-info" checked /> Info
+                <input type="checkbox" id="show-info" checked /> <span data-i18n="logs.level_info">Info</span>
               </label>
               <label class="level-check level-warning">
-                <input type="checkbox" id="show-warning" checked /> Avvisi
+                <input type="checkbox" id="show-warning" checked /> <span data-i18n="logs.level_warning">Warnings</span>
               </label>
               <label class="level-check level-error">
-                <input type="checkbox" id="show-error" checked /> Errori
+                <input type="checkbox" id="show-error" checked /> <span data-i18n="logs.level_error">Errors</span>
               </label>
             </div>
             <label class="checkbox live-toggle">
-              <input type="checkbox" id="live" checked /> Diretta: le righe nuove compaiono in cima
-              appena arrivano
+              <input type="checkbox" id="live" checked /> <span data-i18n="logs.live_toggle">Live: new lines appear at the top as they arrive</span>
             </label>
           </div>
           <details class="advanced-filters">
-              <summary>Filtri avanzati</summary>
+              <summary data-i18n="logs.advanced">Advanced filters</summary>
               <div class="filter-dates">
                 <label class="checkbox">
-                  <input type="checkbox" id="search-ignore-case" checked /> Maiuscole indifferenti
+                  <input type="checkbox" id="search-ignore-case" checked /> <span data-i18n="logs.ignore_case">Case-insensitive</span>
                 </label>
                 <div class="field">
-                  <label for="search-ip">Indirizzo IP</label>
-                  <input id="search-ip" placeholder="es. 203.0.113.7" />
+                  <label for="search-ip" data-i18n="logs.ip">IP address</label>
+                  <input id="search-ip" data-i18n-placeholder="logs.ip_placeholder" placeholder="e.g. 203.0.113.7" />
                 </div>
                 <div class="field">
-                  <label for="search-path">Percorso</label>
-                  <input id="search-path" placeholder="es. /login" />
+                  <label for="search-path" data-i18n="logs.path">Path</label>
+                  <input id="search-path" data-i18n-placeholder="logs.path_placeholder" placeholder="e.g. /login" />
                 </div>
                 <div class="field">
-                  <label for="search-status">Codice</label>
-                  <input id="search-status" type="number" min="100" max="599" placeholder="es. 404" />
+                  <label for="search-status" data-i18n="logs.status_code">Status code</label>
+                  <input id="search-status" type="number" min="100" max="599" data-i18n-placeholder="logs.status_placeholder" placeholder="e.g. 404" />
                 </div>
               </div>
-              <small>Gravità e codice si riconoscono dal contenuto della riga, per qualsiasi programma: JSON, common/combined, syslog, logfmt o parole come ERROR e WARN. Una riga senza gravità conta come info.</small>
+              <small data-i18n="logs.advanced_note">Severity and status code are detected from line content for any program: JSON, common/combined, syslog, logfmt, or keywords like ERROR and WARN. Lines without severity count as info.</small>
           </details>
         </form>
         <div id="log-source-status" class="inline-status" role="status"></div>
         <div class="panel log-panel">
           <div class="section-heading log-heading">
-            <h2>Log</h2>
-            <span id="result-count" class="muted">Caricamento…</span>
+            <h2 data-i18n="logs.heading">Logs</h2>
+            <span id="result-count" class="muted" data-i18n="common.loading">Loading…</span>
           </div>
           <div id="search-results" aria-live="polite"></div>
         </div>
@@ -210,100 +222,97 @@
 
       <!-- Aggiungi sorgente -->
       <section id="view-add" data-view="add" hidden>
-        <ol class="stepper" aria-label="Passaggi">
-          <li data-step="1">1 <span>Cosa</span></li>
-          <li data-step="2">2 <span>Chi</span></li>
-          <li data-step="3">3 <span>Dove</span></li>
-          <li data-step="4">4 <span>Riepilogo</span></li>
+        <ol class="stepper" data-i18n-aria="add.stepper_aria" aria-label="Steps">
+          <li data-step="1">1 <span data-i18n="add.step1">What</span></li>
+          <li data-step="2">2 <span data-i18n="add.step2">Who</span></li>
+          <li data-step="3">3 <span data-i18n="add.step3">Where</span></li>
+          <li data-step="4">4 <span data-i18n="add.step4">Summary</span></li>
         </ol>
 
         <div id="add-what" class="panel wizard-step">
-          <h2>Cosa vuoi aggiungere?</h2>
-          <p class="muted">Scegli che cosa vuoi tenere d'occhio: poi ti guido passo per passo.</p>
+          <h2 data-i18n="add.what_title">What do you want to add?</h2>
+          <p class="muted" data-i18n="add.what_subtitle">Choose what you want to monitor: we'll guide you step by step.</p>
           <div id="category-grid" class="type-grid"></div>
           <form id="add-name-form" class="add-name" hidden>
             <div class="field">
-              <label for="add-name" id="add-name-label">Come si chiama?</label>
+              <label for="add-name" id="add-name-label" data-i18n="add.name_label">What is it called?</label>
               <input id="add-name" maxlength="120" autocomplete="off" />
               <small id="add-name-help"></small>
             </div>
             <div class="wizard-actions">
-              <button type="button" id="add-name-cancel">← Cambia scelta</button>
-              <button class="primary">Continua →</button>
+              <button type="button" id="add-name-cancel" data-i18n="add.name_cancel" data-i18n-title="tooltip.back">← Change choice</button>
+              <button class="primary" data-i18n="common.continue" data-i18n-title="tooltip.next">Continue →</button>
             </div>
           </form>
         </div>
 
         <div id="add-who" class="panel wizard-step" hidden>
-          <h2 id="add-who-title">Chi risponde alle richieste?</h2>
-          <p class="muted">
-            In cima quelli trovati su questo server. Se davanti c'è un proxy, scegli anche quello:
-            il log degli accessi di solito lo scrive il primo che riceve la richiesta.
+          <h2 id="add-who-title" data-i18n="add.who_title_web">Who handles the requests?</h2>
+          <p class="muted" data-i18n="add.who_subtitle">
+            Programs found on this server are listed first. If there is a proxy in front, select it too: access logs are usually written by the first one receiving requests.
           </p>
           <div id="add-who-question" class="add-question" hidden>
             <strong id="add-who-question-text"></strong>
             <div class="row">
-              <button type="button" class="primary" id="add-who-yes">Sì, è lui</button>
-              <button type="button" id="add-who-no">No, scelgo io</button>
+              <button type="button" class="primary" id="add-who-yes" data-i18n="add.who_yes" data-i18n-title="tooltip.choose">Yes, that's it</button>
+              <button type="button" id="add-who-no" data-i18n="add.who_no" data-i18n-title="tooltip.choose">No, I'll choose</button>
             </div>
           </div>
           <div id="program-list" class="container-list" aria-live="polite"></div>
           <div class="wizard-actions">
-            <button type="button" data-add-back="1">← Indietro</button>
-            <button type="button" id="add-who-unknown">Non lo so</button>
-            <button type="button" id="add-who-other">Un altro programma</button>
-            <button type="button" class="primary" id="add-who-next">Continua →</button>
+            <button type="button" data-add-back="1" data-i18n="common.back" data-i18n-title="tooltip.back">← Back</button>
+            <button type="button" id="add-who-unknown" data-i18n="add.who_unknown" data-i18n-title="tooltip.choose">I don't know</button>
+            <button type="button" id="add-who-other" data-i18n="add.who_other" data-i18n-title="tooltip.choose">Another program</button>
+            <button type="button" class="primary" id="add-who-next" data-i18n="common.continue" data-i18n-title="tooltip.next">Continue →</button>
           </div>
         </div>
 
         <div id="add-where" class="panel wizard-step" hidden>
-          <h2>Dove sono i log?</h2>
-          <p class="muted">
-            Ho cercato su questo server. Le caselle già spuntate sono sicure; per le altre leggi il
-            motivo e scegli tu.
+          <h2 data-i18n="add.where_title">Where are the logs?</h2>
+          <p class="muted" data-i18n="add.where_subtitle">
+            We scanned this server. Pre-checked boxes are certain; for the rest, read the reason and choose.
           </p>
           <div id="add-where-warnings" class="add-warnings"></div>
           <div id="proposal-list" class="proposal-list" aria-live="polite"></div>
-          <h3>Manca qualcosa? Aggiungi da…</h3>
+          <h3 data-i18n="add.where_missing">Missing something? Add from…</h3>
           <div class="type-grid compact">
-            <button id="from-files" class="type-card" type="button">
+            <button id="from-files" class="type-card" type="button" data-i18n-title="tooltip.choose">
               <span class="type-icon">▱</span>
-              <strong>File o cartella</strong>
-              <span>Qualsiasi file di testo, o i file di una cartella con un certo nome</span>
+              <strong data-i18n="add.from_files">File or folder</strong>
+              <span data-i18n="add.from_files_desc">Any text file, or files in a folder matching a pattern</span>
             </button>
-            <button id="from-container" class="type-card" type="button">
+            <button id="from-container" class="type-card" type="button" data-i18n-title="tooltip.choose">
               <span class="type-icon">⬡</span>
-              <strong>Container</strong>
-              <span>Podman, Docker o un pod di Kubernetes, tutti in un elenco</span>
+              <strong data-i18n="add.from_container">Container</strong>
+              <span data-i18n="add.from_container_desc">Podman, Docker, or a Kubernetes pod, all in one list</span>
             </button>
-            <button id="from-journal" class="type-card" type="button">
+            <button id="from-journal" class="type-card" type="button" data-i18n-title="tooltip.choose">
               <span class="type-icon">☰</span>
-              <strong>Journal di sistema</strong>
-              <span>Servizi, programmi, gravità</span>
+              <strong data-i18n="add.from_journal">System journal</strong>
+              <span data-i18n="add.from_journal_desc">Services, programs, severity</span>
             </button>
-            <button id="from-other" class="type-card" type="button">
+            <button id="from-other" class="type-card" type="button" data-i18n-title="tooltip.choose">
               <span class="type-icon">?</span>
-              <strong>Altro</strong>
-              <span>Un log che non sta in un file</span>
+              <strong data-i18n="add.from_other">Other</strong>
+              <span data-i18n="add.from_other_desc">A log that is not in a file</span>
             </button>
           </div>
           <div class="wizard-actions">
-            <button type="button" data-add-back="2">← Indietro</button>
-            <button type="button" class="primary" id="add-where-next">Continua →</button>
+            <button type="button" data-add-back="2" data-i18n="common.back" data-i18n-title="tooltip.back">← Back</button>
+            <button type="button" class="primary" id="add-where-next" data-i18n="common.continue" data-i18n-title="tooltip.next">Continue →</button>
           </div>
         </div>
 
         <div id="folder-step" class="panel wizard-step" hidden>
-          <h2>File o cartella</h2>
-          <p class="muted">
-            Naviga tra le cartelle del computer su cui gira Loglem, oppure scrivi il percorso e
-            premi Invio. Scegli un file, oppure tutta la cartella con i nomi che ti servono.
+          <h2 data-i18n="add.folder_title">File or folder</h2>
+          <p class="muted" data-i18n="add.folder_desc">
+            Browse folders on the server running Loglem, or type a path and press Enter. Pick a file, or the whole folder with a name pattern.
           </p>
-          <label for="folder-path">Percorso della cartella</label>
+          <label for="folder-path" data-i18n="add.folder_path">Folder path</label>
           <div class="row">
             <input id="folder-path" class="grow" placeholder="/var/log" />
-            <button id="open-folder" type="button">Apri</button>
-            <button id="folder-parent" type="button">↑ Cartella superiore</button>
+            <button id="open-folder" type="button" data-i18n="common.open" data-i18n-title="tooltip.browse">Open</button>
+            <button id="folder-parent" type="button" data-i18n="add.folder_parent" data-i18n-title="tooltip.up">↑ Parent folder</button>
           </div>
           <div id="folder-items" class="folder-list"></div>
           <div class="preview">
@@ -311,85 +320,82 @@
             <ul id="log-files"></ul>
           </div>
           <div class="field">
-            <label for="folder-pattern">Tutta la cartella: quali file?</label>
+            <label for="folder-pattern" data-i18n="add.folder_pattern_label">Whole folder: which files?</label>
             <div class="row">
               <input id="folder-pattern" class="grow" list="folder-pattern-options" value="*.log" />
               <datalist id="folder-pattern-options"></datalist>
-              <button id="use-folder" type="button" class="primary">Usa la cartella →</button>
+              <button id="use-folder" type="button" class="primary" data-i18n="add.folder_use" data-i18n-title="tooltip.folder">Use folder →</button>
             </div>
-            <small id="folder-pattern-help">* sta per «qualsiasi testo». Vengono letti anche i file futuri con lo stesso nome. Le sottocartelle no.</small>
+            <small id="folder-pattern-help" data-i18n="add.folder_pattern_help">* matches any text. Future files matching the same pattern are read too. Subfolders are not included.</small>
           </div>
           <div class="wizard-actions">
-            <button type="button" data-add-back="3">← Torna all'elenco</button>
+            <button type="button" data-add-back="3" data-i18n="add.back_to_list" data-i18n-title="tooltip.back">← Back to list</button>
           </div>
         </div>
 
         <div id="container-step" class="panel wizard-step" hidden>
-          <h2>Quale container?</h2>
-          <p class="muted">I container e i pod che l'utente che esegue Loglem può vedere.</p>
+          <h2 data-i18n="add.container_title">Which container?</h2>
+          <p class="muted" data-i18n="add.container_desc">Containers and pods visible to the user running Loglem.</p>
           <div id="container-list" class="container-list" aria-live="polite"></div>
           <label class="checkbox" id="follow-name-box" hidden>
             <input type="checkbox" id="follow-by-name" checked />
-            Segui per nome tramite il journal (consigliato): i log continuano anche quando il
-            container viene ricreato da un nuovo rilascio
+            <span data-i18n="add.container_follow_name">Follow by name via journal (recommended): logs continue even when the container is recreated by a new release</span>
           </label>
           <label class="checkbox" id="follow-app-box" hidden>
             <input type="checkbox" id="kubernetes-follow-app" checked />
-            Segui tutti i pod dell'applicazione (etichetta <code>app</code>): i log continuano
-            anche quando i pod vengono ricreati da un rilascio
+            <span data-i18n="add.container_follow_app">Follow all application pods (label app): logs continue even when pods are recreated by a deployment</span>
           </label>
           <div class="wizard-actions">
-            <button type="button" data-add-back="3">← Torna all'elenco</button>
-            <button id="use-container" type="button" class="primary" disabled>Aggiungi all'elenco →</button>
+            <button type="button" data-add-back="3" data-i18n="add.back_to_list" data-i18n-title="tooltip.back">← Back to list</button>
+            <button id="use-container" type="button" class="primary" disabled data-i18n="add.container_add" data-i18n-title="tooltip.choose">Add to list →</button>
           </div>
         </div>
 
         <div id="journal-step" class="panel wizard-step" hidden>
-          <h2>Cosa vuoi leggere dal journal?</h2>
-          <p class="muted">Scegli uno o più servizi, oppure dei programmi, oppure solo una gravità.</p>
+          <h2 data-i18n="add.journal_title">What do you want to read from the journal?</h2>
+          <p class="muted" data-i18n="add.journal_desc">Choose one or more services, programs, or a severity level.</p>
           <div class="field">
-            <span class="label">Servizi</span>
+            <span class="label" data-i18n="add.journal_services">Services</span>
             <div id="journal-units" class="container-list" aria-live="polite"></div>
           </div>
           <div class="field">
-            <label for="journal-identifiers">Programmi (facoltativo)</label>
-            <input id="journal-identifiers" placeholder="es. sshd, sudo" />
-            <small>Nomi separati da virgola.</small>
+            <label for="journal-identifiers" data-i18n="add.journal_programs">Programs (optional)</label>
+            <input id="journal-identifiers" data-i18n-placeholder="add.journal_programs_placeholder" placeholder="e.g. sshd, sudo" />
+            <small data-i18n="add.journal_programs_help">Comma-separated names.</small>
           </div>
           <div class="field">
-            <label for="journal-priority">Gravità</label>
+            <label for="journal-priority" data-i18n="add.journal_priority">Severity</label>
             <select id="journal-priority">
-              <option value="">Tutte le voci</option>
-              <option value="3">Solo errori e più gravi</option>
-              <option value="4">Avvisi, errori e più gravi</option>
-              <option value="6">Tutto tranne il debug</option>
+              <option value="" data-i18n="add.journal_prio_all">All entries</option>
+              <option value="3" data-i18n="add.journal_prio_3">Errors and higher only</option>
+              <option value="4" data-i18n="add.journal_prio_4">Warnings, errors, and higher</option>
+              <option value="6" data-i18n="add.journal_prio_6">Everything except debug</option>
             </select>
           </div>
           <div class="wizard-actions">
-            <button type="button" data-add-back="3">← Torna all'elenco</button>
-            <button id="use-journal" type="button" class="primary">Aggiungi all'elenco →</button>
+            <button type="button" data-add-back="3" data-i18n="add.back_to_list" data-i18n-title="tooltip.back">← Back to list</button>
+            <button id="use-journal" type="button" class="primary" data-i18n="add.container_add" data-i18n-title="tooltip.choose">Add to list →</button>
           </div>
         </div>
 
         <div id="other-step" class="panel wizard-step" hidden>
-          <h2>Un log che non sta in un file</h2>
+          <h2 data-i18n="add.other_title">A log that is not in a file</h2>
           <p id="other-help" class="pre-line"></p>
           <div class="wizard-actions">
-            <button type="button" data-add-back="3">← Torna all'elenco</button>
+            <button type="button" data-add-back="3" data-i18n="add.back_to_list" data-i18n-title="tooltip.back">← Back to list</button>
           </div>
         </div>
 
         <div id="add-summary" class="panel wizard-step" hidden>
-          <h2>Riepilogo</h2>
+          <h2 data-i18n="add.summary_title">Summary</h2>
           <p id="add-summary-target" class="muted"></p>
           <div id="add-summary-list" class="table-scroll"></div>
-          <p class="muted">
-            Ogni log viene tenuto 28 giorni nella copia di Loglem: lo cambi dopo, nelle impostazioni
-            del log. I file originali non vengono toccati.
+          <p class="muted" data-i18n="add.summary_note">
+            Each log is kept for 28 days in Loglem's copy: you can change this later in the log settings. Original files are never modified.
           </p>
           <div class="wizard-actions">
-            <button type="button" data-add-back="3">← Indietro</button>
-            <button type="button" class="primary" id="add-save">Salva e inizia a leggere</button>
+            <button type="button" data-add-back="3" data-i18n="common.back" data-i18n-title="tooltip.back">← Back</button>
+            <button type="button" class="primary" id="add-save" data-i18n="add.summary_save" data-i18n-title="tooltip.add">Save and start reading</button>
           </div>
         </div>
       </section>
@@ -397,89 +403,86 @@
       <!-- Impostazioni della sorgente -->
       <section id="view-settings" data-view="settings" hidden>
         <div class="panel">
-          <a id="settings-back" href="#sources" class="text-link">← Siti e server</a>
-          <h2 id="settings-title">Impostazioni sorgente</h2>
+          <a id="settings-back" href="#sources" class="text-link" data-i18n="site.back">← Sites &amp; server</a>
+          <h2 id="settings-title" data-i18n="page.settings.title">Source settings</h2>
           <p id="settings-owner"></p>
           <div id="settings-gaps" aria-live="polite"></div>
           <div id="settings-advice" class="advice" hidden></div>
-          <section id="settings-origin-panel" class="source-lifecycle"><h3>Quanto restano i log nel programma</h3><div id="settings-original-retention"></div></section>
+          <section id="settings-origin-panel" class="source-lifecycle"><h3 data-i18n="settings.origin_heading">How long logs stay in the program</h3><div id="settings-original-retention"></div></section>
           <form id="retention-form">
             <div class="field">
-              <label for="settings-label">Nome visualizzato</label>
+              <label for="settings-label" data-i18n="settings.label">Display name</label>
               <input id="settings-label" required maxlength="120" />
-              <small>Puoi cambiare nome senza perdere lo storico.</small>
+              <small data-i18n="settings.label_help">You can rename it without losing history.</small>
             </div>
             <div class="field">
-              <label for="settings-kind">Tipo di log</label>
+              <label for="settings-kind" data-i18n="settings.kind">Log type</label>
               <select id="settings-kind">
-                <option value="application">Applicazione</option>
-                <option value="database">Database</option>
-                <option value="admin_access">Accessi amministrativi</option>
-                <option value="system">Sistema</option>
-                <option value="other">Altro</option>
-                <option value="access">Accessi (può contenere IP)</option>
-                <option value="error">Errori e stack trace</option>
+                <option value="application" data-i18n="kind.application">Application</option>
+                <option value="database" data-i18n="kind.database">Database</option>
+                <option value="admin_access" data-i18n="kind.admin_access">Admin access</option>
+                <option value="system" data-i18n="kind.system">System</option>
+                <option value="other" data-i18n="kind.other">Other</option>
+                <option value="access" data-i18n="kind.access_ip">Access (may contain IPs)</option>
+                <option value="error" data-i18n="kind.error_stack">Errors and stack traces</option>
               </select>
             </div>
             <div class="field">
-
               <small id="retention-class-note"></small>
-              <label for="retention-days">Per quanto tempo Loglem conserva le copie?</label>
+              <label for="retention-days" data-i18n="settings.retention_label">How long should Loglem keep copies?</label>
               <div class="row">
                 <input id="retention-days" type="number" min="1" max="36500" required />
-                <select id="retention-unit" class="unit-select" aria-label="Unità di conservazione">
-                  <option value="days">Giorni</option>
-                  <option value="months">Mesi</option>
-                  <option value="years">Anni</option>
+                <select id="retention-unit" class="unit-select" data-i18n-aria="settings.retention_unit_aria" aria-label="Retention unit">
+                  <option value="days" data-i18n="common.days">Days</option>
+                  <option value="months" data-i18n="common.months">Months</option>
+                  <option value="years" data-i18n="common.years">Years</option>
                 </select>
               </div>
-              <small>
-                Mesi e anni seguono il calendario. La cancellazione automatica avviene durante la
-                raccolta.
+              <small data-i18n="settings.retention_help">
+                Months and years follow the calendar. Automatic deletion happens during collection.
               </small>
             </div>
             <div class="field">
-              <label for="settings-storage">Dove salvare SQLite?</label>
+              <label for="settings-storage" data-i18n="settings.storage_label">Where to store SQLite?</label>
               <select id="settings-storage">
-                <option value="default">Cartella predefinita di Loglem</option>
-                <option value="custom">Cartella personalizzata</option>
+                <option value="default" data-i18n="settings.storage_default">Default Loglem folder</option>
+                <option value="custom" data-i18n="settings.storage_custom">Custom folder</option>
               </select>
               <p id="settings-default-path" class="path"></p>
               <div id="settings-custom-storage" hidden>
                 <div class="row">
-                  <input id="settings-archive-dir" class="grow" placeholder="Percorso assoluto" />
-                  <button type="button" data-storage-for="settings-archive-dir">Sfoglia…</button>
+                  <input id="settings-archive-dir" class="grow" data-i18n-placeholder="settings.storage_placeholder" placeholder="Absolute path" />
+                  <button type="button" data-storage-for="settings-archive-dir" data-i18n="common.browse" data-i18n-title="tooltip.browse">Browse…</button>
                 </div>
-                <small>
-                  Cambiando cartella, Loglem copia e verifica l'archivio prima di rimuovere il
-                  vecchio.
+                <small data-i18n="settings.storage_help">
+                  When changing folders, Loglem copies and verifies the archive before removing the old one.
                 </small>
               </div>
             </div>
 
             <section id="cleanup-panel" class="cleanup-panel" hidden>
-              <h3>Chi cancella i vecchi file di log?</h3>
-              <p>Quando un programma apre un nuovo file, quello precedente può cambiare nome. Per esempio, <code>access.log.1</code> contiene i vecchi accessi e <code>access.log</code> riceve quelli nuovi.</p>
+              <h3 data-i18n="settings.cleanup_title">Who deletes old log files?</h3>
+              <p data-i18n="settings.cleanup_intro">When a program opens a new file, the previous one may be renamed (e.g. access.log.1 has older entries while access.log receives new ones).</p>
               <p id="cleanup-headline" class="cleanup-headline"></p>
               <fieldset class="cleanup-options">
-                <legend>Cosa deve fare Loglem?</legend>
-                <label><input type="radio" name="cleanup-mode" value="keep"> Conserva i file originali. Scegli questa opzione se li cancella già il programma.</label>
-                <label id="rotated-choice"><input type="radio" name="cleanup-mode" value="rotated"> Cancella i vecchi file accanto al log dopo averne salvato e verificato una copia.</label>
-                <label><input type="radio" name="cleanup-mode" value="handoff"> Usa una cartella separata. Il programma ci mette i log che ha chiuso. Loglem li salva, li controlla e poi li cancella.</label>
-                <label id="legacy-choice" hidden><input type="radio" name="cleanup-mode" value="both"> Mantieni la scelta precedente: pulisci sia i vecchi file sia la cartella separata.</label>
+                <legend data-i18n="settings.cleanup_legend">What should Loglem do?</legend>
+                <label><input type="radio" name="cleanup-mode" value="keep"> <span data-i18n="settings.cleanup_keep">Keep original files. Choose this if the program already deletes them.</span></label>
+                <label id="rotated-choice"><input type="radio" name="cleanup-mode" value="rotated"> <span data-i18n="settings.cleanup_rotated">Delete old files next to the log after saving and verifying a copy.</span></label>
+                <label><input type="radio" name="cleanup-mode" value="handoff"> <span data-i18n="settings.cleanup_handoff">Use a separate folder. The program moves closed logs there; Loglem archives, verifies, and deletes them.</span></label>
+                <label id="legacy-choice" hidden><input type="radio" name="cleanup-mode" value="both"> <span data-i18n="settings.cleanup_both">Keep previous setting: clean both old files and the separate folder.</span></label>
               </fieldset>
               <div id="cleanup-settings" hidden>
-                <label for="completed-dir">Cartella che contiene solo i log chiusi</label>
-                <div class="row"><input id="completed-dir" class="grow" placeholder="/percorso/log-chiusi" />
-                  <button type="button" data-storage-for="completed-dir">Sfoglia…</button></div>
-                <label class="checkbox"><input id="handoff-confirmed" type="checkbox" /> Confermo che il programma ha smesso di scrivere in tutti i file di questa cartella.</label>
+                <label for="completed-dir" data-i18n="settings.completed_dir_label">Folder containing only closed logs</label>
+                <div class="row"><input id="completed-dir" class="grow" data-i18n-placeholder="settings.completed_dir_placeholder" placeholder="/path/to/closed-logs" />
+                  <button type="button" data-storage-for="completed-dir" data-i18n="common.browse" data-i18n-title="tooltip.browse">Browse…</button></div>
+                <label class="checkbox"><input id="handoff-confirmed" type="checkbox" /> <span data-i18n="settings.handoff_confirm">I confirm that the program has stopped writing to all files in this folder.</span></label>
               </div>
               <details id="rotated-settings" hidden>
-                <summary>Avanzate · Come riconoscere i vecchi file</summary>
-                <label for="rotated-pattern">Nomi da cercare nella stessa cartella</label>
+                <summary data-i18n="settings.rotated_advanced">Advanced · How to recognize old files</summary>
+                <label for="rotated-pattern" data-i18n="settings.rotated_pattern_label">Names to match in the same folder</label>
                 <div class="row"><input id="rotated-pattern" class="grow" placeholder="access.log.*" />
-                  <button type="button" id="use-suggested-pattern" hidden></button></div>
-                <small>L’asterisco indica la parte del nome che cambia.</small>
+                  <button type="button" id="use-suggested-pattern" hidden data-i18n-title="tooltip.choose"></button></div>
+                <small data-i18n="settings.rotated_pattern_help">The asterisk matches the changing part of the filename.</small>
                 <p id="matched-files" aria-live="polite"></p>
               </details>
               <ul id="cleanup-notes" class="cleanup-notes"></ul>
@@ -487,56 +490,54 @@
             </section>
 
             <details id="file-source-settings">
-              <summary>Percorso da cui leggere (avanzato)</summary>
+              <summary data-i18n="settings.source_path_summary">Path to read from (advanced)</summary>
               <div class="field">
-                <label for="settings-source-path">Percorso da cui leggere</label>
+                <label for="settings-source-path" data-i18n="settings.source_path_label">Path to read from</label>
                 <input id="settings-source-path" />
               </div>
             </details>
 
             <div class="wizard-actions">
-              <button type="submit" class="primary">Salva impostazioni</button>
+              <button type="submit" class="primary" data-i18n="settings.save_btn" data-i18n-title="tooltip.save">Save settings</button>
             </div>
           </form>
 
           <div id="container-log-box" class="source-lifecycle" hidden>
-            <h3>Log tenuti dal runtime</h3>
+            <h3 data-i18n="settings.runtime_logs_title">Logs kept by runtime</h3>
             <p id="container-log-advice" class="muted"></p>
           </div>
 
           <div class="source-lifecycle">
-            <h3>Gestisci la raccolta</h3>
+            <h3 data-i18n="settings.lifecycle_title">Manage collection</h3>
             <p id="lifecycle-status"></p>
-            <p class="muted">
-              Puoi interrompere la lettura e riprenderla più avanti. Durante la pausa o dopo lo scollegamento, le righe già salvate continuano a scadere secondo la durata scelta.
+            <p class="muted" data-i18n="settings.lifecycle_note">
+              You can pause reading and resume later. While paused or detached, saved lines still expire according to the chosen retention.
             </p>
             <div class="row">
-              <button id="pause-source" type="button">Metti in pausa</button>
-              <button id="detach-source" type="button">Scollega mantenendo lo storico</button>
+              <button id="pause-source" type="button" data-i18n="settings.pause_btn" data-i18n-title="tooltip.pause">Pause</button>
+              <button id="detach-source" type="button" data-i18n="settings.detach_btn" data-i18n-title="tooltip.detach">Detach while keeping history</button>
             </div>
-            <p class="muted">
-              Per togliere del tutto una sorgente, scollegala o mettila in pausa, poi eliminala.
-              L’eliminazione cancella anche lo storico e non si può annullare.
+            <p class="muted" data-i18n="settings.remove_note">
+              To completely remove a source, detach or pause it first, then delete it. Deletion also erases its history and cannot be undone.
             </p>
             <div class="row">
-              <button id="remove-source" type="button" class="danger">Elimina la sorgente e il suo storico</button>
+              <button id="remove-source" type="button" class="danger" data-i18n="settings.remove_btn" data-i18n-title="tooltip.remove">Delete source and its history</button>
             </div>
           </div>
 
           <details id="podman-reconnect">
-            <summary>Container ricreato? Collega il sostituto</summary>
-            <p class="muted">
-              Scegli il nuovo container esplicitamente. Lo storico precedente resta nella stessa
-              sorgente.
+            <summary data-i18n="settings.podman_title">Container recreated? Connect replacement</summary>
+            <p class="muted" data-i18n="settings.podman_note">
+              Choose the new container explicitly. Previous history stays in the same source.
             </p>
-            <label for="reconnect-connection">Connessione Podman (vuota = quella attuale)</label>
+            <label for="reconnect-connection" data-i18n="settings.podman_conn">Podman connection (empty = current)</label>
             <input id="reconnect-connection" />
-            <button id="load-replacements" type="button">Mostra container</button>
-            <label for="replacement-container">Nuovo container</label>
+            <button id="load-replacements" type="button" data-i18n="settings.podman_show" data-i18n-title="tooltip.refresh">Show containers</button>
+            <label for="replacement-container" data-i18n="settings.podman_new">New container</label>
             <select id="replacement-container">
-              <option value="">Carica prima l'elenco</option>
+              <option value="" data-i18n="settings.podman_load_first">Load the list first</option>
             </select>
-            <button id="reconnect-source" type="button">Collega questo container</button>
+            <button id="reconnect-source" type="button" data-i18n="settings.podman_connect" data-i18n-title="tooltip.choose">Connect this container</button>
           </details>
         </div>
       </section>
@@ -545,11 +546,11 @@
       <section id="view-stats" data-view="stats" hidden>
         <div class="panel">
           <div class="section-heading">
-            <h2 id="stats-title">Statistiche</h2>
-            <select id="stats-days" aria-label="Periodo">
-              <option value="1">Ultimo giorno</option>
-              <option value="7" selected>Ultimi 7 giorni</option>
-              <option value="30">Ultimi 30 giorni</option>
+            <h2 id="stats-title" data-i18n="page.stats.title">Statistics</h2>
+            <select id="stats-days" data-i18n-aria="stats.period_aria" aria-label="Period">
+              <option value="1" data-i18n="stats.1d">Last day</option>
+              <option value="7" selected data-i18n="stats.7d">Last 7 days</option>
+              <option value="30" data-i18n="stats.30d">Last 30 days</option>
             </select>
           </div>
           <p id="stats-summary" class="muted"></p>
@@ -560,182 +561,175 @@
       <!-- Dati personali -->
       <section id="view-privacy" data-view="privacy" hidden>
         <div class="panel">
-          <h2>Trova i dati di una persona</h2>
-          <p class="muted">
-            Per una richiesta di cancellazione o di accesso ai dati. Scrivi almeno un campo.
+          <h2 data-i18n="privacy.find_title">Find a person's data</h2>
+          <p class="muted" data-i18n="privacy.find_desc">
+            For an erasure or data access request. Fill in at least one field.
           </p>
           <form id="privacy-form">
             <div class="filter-dates">
               <div class="field">
-                <label for="privacy-ip">Indirizzo IP</label>
-                <input id="privacy-ip" placeholder="es. 203.0.113.7" />
+                <label for="privacy-ip" data-i18n="logs.ip">IP address</label>
+                <input id="privacy-ip" data-i18n-placeholder="logs.ip_placeholder" placeholder="e.g. 203.0.113.7" />
               </div>
               <div class="field">
-                <label for="privacy-text">Altro testo (nome, email…)</label>
+                <label for="privacy-text" data-i18n="privacy.other_text">Other text (name, email…)</label>
                 <input id="privacy-text" />
               </div>
               <div class="field">
-                <label for="privacy-source">Sorgente</label>
+                <label for="privacy-source" data-i18n="privacy.source">Source</label>
                 <select id="privacy-source">
-                  <option value="">Tutte</option>
+                  <option value="" data-i18n="common.all">All</option>
                 </select>
               </div>
             </div>
             <label class="checkbox">
               <input type="checkbox" id="privacy-originals" />
-              Considera anche i file originali dei programmi (solo file finiti e già archiviati)
+              <span data-i18n="privacy.originals">Also include program original files (only closed and already archived files)</span>
             </label>
             <div class="row">
-              <button class="primary" type="submit">Mostra cosa trovo</button>
-              <button type="button" id="privacy-export">Scarica i dati (file di testo)</button>
+              <button class="primary" type="submit" data-i18n="privacy.preview_btn" data-i18n-title="tooltip.preview">Show what's found</button>
+              <button type="button" id="privacy-export" data-i18n="privacy.export_btn" data-i18n-title="tooltip.export">Download data (text file)</button>
             </div>
           </form>
           <div id="privacy-result" hidden></div>
         </div>
         <div class="panel system-panel" id="privacy-erase" hidden>
-          <h2>Cancella</h2>
-          <p class="muted">
-            Le righe spariscono da Loglem (e dai file originali, se hai spuntato la casella).
-            Restano i log di Podman, Docker, Kubernetes e del journal, e i backup già fatti.
+          <h2 data-i18n="privacy.erase_title">Erase</h2>
+          <p class="muted" data-i18n="privacy.erase_desc">
+            Lines disappear from Loglem (and from original files if checked). Podman, Docker, Kubernetes, journal logs, and existing backups are not modified.
           </p>
           <div class="field">
-            <label for="privacy-reason">Motivo (obbligatorio)</label>
-            <input id="privacy-reason" placeholder="es. richiesta art. 17 del 17/11/2026, pratica 3" />
-            <small>Scrivi un numero di pratica, non un'email: anche l'email è un dato personale.</small>
+            <label for="privacy-reason" data-i18n="privacy.reason_label">Reason (required)</label>
+            <input id="privacy-reason" data-i18n-placeholder="privacy.reason_placeholder" placeholder="e.g. GDPR art. 17 request, ticket #3" />
+            <small data-i18n="privacy.reason_help">Write a ticket number, not an email: an email is personal data too.</small>
           </div>
-          <button type="button" id="privacy-erase-button" class="danger">Cancella</button>
+          <button type="button" id="privacy-erase-button" class="danger" data-i18n="privacy.erase_btn" data-i18n-title="tooltip.erase">Erase</button>
         </div>
         <div class="panel system-panel">
           <div class="section-heading">
-            <h2>Chi ha guardato</h2>
-            <button id="audit-reload" type="button">↻ Aggiorna</button>
+            <h2 data-i18n="privacy.audit_title">Who looked</h2>
+            <button id="audit-reload" type="button" data-i18n="common.refresh" data-i18n-title="tooltip.refresh">↻ Refresh</button>
           </div>
-          <p class="muted">Accessi, ricerche, esportazioni e cancellazioni degli ultimi 90 giorni.</p>
+          <p class="muted" data-i18n="privacy.audit_desc">Logins, searches, exports, and erasures from the last 90 days.</p>
           <div id="audit-list"></div>
         </div>
       </section>
 
       <section id="view-rules" data-view="rules" hidden>
-        <div class="panel"><h2>Regole delle sorgenti</h2><div id="source-rules"></div></div>
-        <form id="assignment" class="panel policy-form"><h2>Assegna classe e sito</h2>
-          <label>Sorgente <select id="assign-source" required></select></label>
-          <label>Classe <select id="assign-class"></select></label><label>Sito <input id="assign-site" maxlength="200" placeholder="example.com" list="known-sites"></label><datalist id="known-sites"></datalist>
-          <button class="primary">Salva assegnazione</button></form>
-        <form id="class-form" class="panel policy-form"><h2>Classi di regole</h2>
-          <label>Classe da modificare <select id="class-picker"></select></label>
-          <label>Nome <input id="class-name" required maxlength="120"></label><label>Perché applichi questa regola? <input id="class-reason" required></label>
-          <label>Durata <input id="class-duration" type="number" min="1" value="28" required></label>
-          <label>Unità <select id="class-unit"><option value="days">Giorni</option><option value="months">Mesi</option><option value="years">Anni</option></select></label>
-          <label>Quota condivisa in MiB (0 = illimitata) <input id="class-quota" type="number" min="0" value="0" required></label>
-          <label class="checkbox"><input type="checkbox" id="class-mask"> Maschera subito gli IP</label>
-          <label class="checkbox"><input type="checkbox" id="class-proof"> Sigilla ogni giorno concluso</label>
-          <label>Autorità di marca temporale RFC 3161 <input id="class-tsa" type="url" placeholder="https://… (facoltativo)"></label>
-          <label class="checkbox"><input type="checkbox" id="class-compress"> Comprimi i messaggi dei giorni conclusi</label>
-          <label class="checkbox"><input type="checkbox" id="class-backup"> Includi nel backup delle classi selezionate</label>
-          <div class="row"><button class="primary">Salva classe</button><button id="delete-class" type="button">Elimina classe inutilizzata</button></div>
+        <div class="panel"><h2 data-i18n="rules.sources_title">Source rules</h2><div id="source-rules"></div></div>
+        <form id="assignment" class="panel policy-form"><h2 data-i18n="rules.assign_title">Assign class and site</h2>
+          <label><span data-i18n="privacy.source">Source</span> <select id="assign-source" required></select></label>
+          <label><span data-i18n="rules.class_label">Class</span> <select id="assign-class"></select></label><label><span data-i18n="rules.site_label">Site</span> <input id="assign-site" maxlength="200" placeholder="example.com" list="known-sites"></label><datalist id="known-sites"></datalist>
+          <button class="primary" data-i18n="rules.save_assign" data-i18n-title="tooltip.save">Save assignment</button></form>
+        <form id="class-form" class="panel policy-form"><h2 data-i18n="rules.classes_title">Rule classes</h2>
+          <label><span data-i18n="rules.class_edit">Class to edit</span> <select id="class-picker"></select></label>
+          <label><span data-i18n="rules.name_label">Name</span> <input id="class-name" required maxlength="120"></label><label><span data-i18n="rules.reason_label">Why are you applying this rule?</span> <input id="class-reason" required></label>
+          <label><span data-i18n="rules.duration_label">Duration</span> <input id="class-duration" type="number" min="1" value="28" required></label>
+          <label><span data-i18n="rules.unit_label">Unit</span> <select id="class-unit"><option value="days" data-i18n="common.days">Days</option><option value="months" data-i18n="common.months">Months</option><option value="years" data-i18n="common.years">Years</option></select></label>
+          <label><span data-i18n="rules.quota_label">Shared quota in MiB (0 = unlimited)</span> <input id="class-quota" type="number" min="0" value="0" required></label>
+          <label class="checkbox"><input type="checkbox" id="class-mask"> <span data-i18n="rules.mask_ips">Mask IPs immediately</span></label>
+          <label class="checkbox"><input type="checkbox" id="class-proof"> <span data-i18n="rules.seal">Seal each completed day</span></label>
+          <label><span data-i18n="rules.tsa">RFC 3161 timestamp authority</span> <input id="class-tsa" type="url" data-i18n-placeholder="rules.tsa_placeholder" placeholder="https://… (optional)"></label>
+          <label class="checkbox"><input type="checkbox" id="class-compress"> <span data-i18n="rules.compress">Compress messages of completed days</span></label>
+          <label class="checkbox"><input type="checkbox" id="class-backup"> <span data-i18n="rules.backup_include">Include in backup of selected classes</span></label>
+          <div class="row"><button class="primary" data-i18n="rules.save_class" data-i18n-title="tooltip.save">Save class</button><button id="delete-class" type="button" data-i18n="rules.delete_class" data-i18n-title="rules.delete_class">Delete unused class</button></div>
         </form>
-        <form id="quota-form" class="panel policy-form"><h2>Spazio totale degli archivi</h2>
-          <label>Quota in MiB (0 = illimitata) <input id="total-quota" type="number" min="0" required></label>
-          <p>Al termine della raccolta Loglem libera le righe più vecchie. Gli archivi con sigilli sono protetti. SQLite può usare spazio aggiuntivo durante la scrittura.</p>
-          <button>Salva quota</button></form>
+        <form id="quota-form" class="panel policy-form"><h2 data-i18n="rules.total_quota_title">Total archive space</h2>
+          <label><span data-i18n="rules.total_quota_label">Quota in MiB (0 = unlimited)</span> <input id="total-quota" type="number" min="0" required></label>
+          <p data-i18n="rules.total_quota_desc">After collection, Loglem frees the oldest lines. Sealed archives are protected. SQLite may use extra space while writing.</p>
+          <button data-i18n="rules.save_quota" data-i18n-title="tooltip.save">Save quota</button></form>
       </section>
-      <section id="view-inventory" data-view="inventory" hidden><div class="panel"><h2>Log del server</h2>
-        <button id="scan-server">Esplora il server</button>
-        <label class="checkbox"><input type="checkbox" id="only-unlinked"> Mostra solo le sorgenti da collegare</label>
+      <section id="view-inventory" data-view="inventory" hidden><div class="panel"><h2 data-i18n="inventory.title">Server logs</h2>
+        <button id="scan-server" data-i18n="inventory.scan_btn" data-i18n-title="tooltip.scan">Scan server</button>
+        <label class="checkbox"><input type="checkbox" id="only-unlinked"> <span data-i18n="inventory.only_unlinked">Show only unlinked sources</span></label>
         <p id="map-notes" class="muted"></p><div id="map-result" class="table-scroll"></div></div></section>
       <!-- Sistema -->
       <section id="view-system" data-view="system" hidden>
         <div id="service-panel" class="panel policy-form" aria-live="polite">
-          <h2>Servizio</h2>
-          <p class="muted">
-            Il servizio tiene Loglem acceso: legge i log, fa il controllo automatico e riparte da
-            solo dopo un guasto o un riavvio del computer.
+          <h2 data-i18n="system.service_title">Service</h2>
+          <p class="muted" data-i18n="system.service_desc">
+            The service keeps Loglem running: it reads logs, runs automatic checks, and restarts after a crash or reboot.
           </p>
-          <p id="service-state" class="service-state">Controllo in corso…</p>
+          <p id="service-state" class="service-state" data-i18n="system.service_checking">Checking…</p>
           <p id="service-detail" class="muted"></p>
           <div class="row">
-            <button id="service-install" type="button">Installa o reinstalla il servizio</button>
-            <button id="service-restart" type="button">Riavvia</button>
+            <button id="service-install" type="button" data-i18n="system.service_install" data-i18n-title="tooltip.install">Install or reinstall service</button>
+            <button id="service-restart" type="button" data-i18n="system.service_restart" data-i18n-title="tooltip.restart">Restart</button>
           </div>
         </div>
         <form id="monitor-form" class="panel policy-form">
-          <h2>Controllo automatico</h2>
-          <p class="muted">
-            Loglem controlla da solo che tutto funzioni (sorgenti lette, regole di allarme, spazio)
-            e mostra l'esito in alto. Non serve nessun cron.
+          <h2 data-i18n="system.monitor_title">Automatic check</h2>
+          <p class="muted" data-i18n="system.monitor_desc">
+            Loglem automatically checks that everything works (read sources, alert rules, disk space) and shows the result at the top. No cron needed.
           </p>
-          <label class="checkbox"><input type="checkbox" id="monitor-on"> Controlla da solo</label>
-          <label>Ogni quanti minuti <input id="monitor-minutes" type="number" min="1" max="1440" required></label>
+          <label class="checkbox"><input type="checkbox" id="monitor-on"> <span data-i18n="system.monitor_on">Check automatically</span></label>
+          <label><span data-i18n="system.monitor_every">Every how many minutes</span> <input id="monitor-minutes" type="number" min="1" max="1440" required></label>
           <p id="monitor-result" class="muted"></p>
           <div class="row">
-            <button class="primary">Salva</button>
-            <button type="button" id="monitor-now">Controlla adesso</button>
+            <button class="primary" data-i18n="common.save" data-i18n-title="tooltip.save">Save</button>
+            <button type="button" id="monitor-now" data-i18n="system.monitor_now" data-i18n-title="tooltip.refresh">Check now</button>
           </div>
         </form>
         <form id="email-form" class="panel policy-form" autocomplete="off">
-          <h2>Avvisi per mail (facoltativo)</h2>
-          <p class="muted">
-            Se non configuri niente, gli avvisi si vedono solo qui, nel terminale e con
-            <code>loglem check</code>. Con Resend ricevi una mail quando un problema si apre, quando
-            si chiude e un promemoria se resta aperto più di 24 ore. Le mail non contengono righe di log.
+          <h2 data-i18n="system.email_title">Email alerts (optional)</h2>
+          <p class="muted" data-i18n="system.email_desc">
+            Without configuration, alerts appear only here, in the terminal, and via loglem check. With Resend you receive an email when a problem opens, closes, and a reminder if open for over 24 hours. Emails never contain log lines.
           </p>
-          <label>Chiave di Resend
-            <input type="password" id="email-key" autocomplete="new-password" placeholder="Incolla la chiave (non si rilegge mai)">
+          <label><span data-i18n="system.email_key">Resend API key</span>
+            <input type="password" id="email-key" autocomplete="new-password" data-i18n-placeholder="system.email_key_placeholder" placeholder="Paste key (never shown again)">
           </label>
           <small id="email-key-note"></small>
-          <label>Mittente <input id="email-from" placeholder="noreply@tuodominio.it"></label>
-          <label>Invia a <input id="email-to" placeholder="tuo@indirizzo.it (fino a 5, separati da virgola)"></label>
-          <label>Indirizzo della pagina nella mail (facoltativo) <input id="email-page" type="url" placeholder="https://…"></label>
-          <label>Al massimo quante mail all'ora <input id="email-limit" type="number" min="1" max="60" value="6"></label>
+          <label><span data-i18n="system.email_from">From</span> <input id="email-from" data-i18n-placeholder="system.email_from_placeholder" placeholder="noreply@yourdomain.com"></label>
+          <label><span data-i18n="system.email_to">Send to</span> <input id="email-to" data-i18n-placeholder="system.email_to_placeholder" placeholder="you@domain.com (up to 5, comma-separated)"></label>
+          <label><span data-i18n="system.email_page">Page URL in email (optional)</span> <input id="email-page" type="url" placeholder="https://…"></label>
+          <label><span data-i18n="system.email_limit">Maximum emails per hour</span> <input id="email-limit" type="number" min="1" max="60" value="6"></label>
           <p id="email-last" class="muted"></p>
           <div class="row">
-            <button class="primary">Salva</button>
-            <button type="button" id="email-test">Invia una mail di prova</button>
-            <button type="button" id="email-off" class="danger">Disattiva e cancella la chiave</button>
+            <button class="primary" data-i18n="common.save" data-i18n-title="tooltip.save">Save</button>
+            <button type="button" id="email-test" data-i18n="system.email_test" data-i18n-title="tooltip.email">Send test email</button>
+            <button type="button" id="email-off" class="danger" data-i18n="system.email_off" data-i18n-title="tooltip.email_off">Disable and delete key</button>
           </div>
         </form>
-        <form id="proof-form" class="panel policy-form"><h2>Sigilli e marche temporali</h2><label>Sorgente <select id="proof-source" required></select></label>
-          <label class="checkbox"><input type="checkbox" id="proof-on"> Sigilla i giorni conclusi</label>
-          <label>Autorità RFC 3161 (facoltativa) <input type="url" id="proof-tsa" placeholder="https://…"></label>
-          <div class="row"><button>Salva modalità prova</button><button type="button" id="verify-proof">Verifica catena e impronte</button></div><pre id="proof-report"></pre></form>
-        <form id="alert-form" class="panel policy-form"><h2>Regole di allarme</h2><div id="alert-list"></div>
-          <label>Nome della regola <input required id="alert-name" pattern="[A-Za-z0-9_\-]+"></label>
-          <label>Tipo <select id="alert-kind"><option value="pattern">Occorrenze di un testo</option><option value="archive_size">Dimensione degli archivi</option><option value="free_space">Spazio libero sul disco</option></select></label>
-          <label>Sorgente <select id="alert-source"></select></label>
-          <label id="alert-text-label">Testo <input id="alert-text" required></label>
-          <label><span id="alert-threshold">Numero di occorrenze</span><input id="alert-value" type="number" min="1" value="1" required></label>
-          <label id="alert-time-label">Finestra in minuti <input id="alert-minutes" type="number" min="1" value="10" required></label><button>Salva allarme</button></form>
-        <form id="local-backup" class="panel policy-form"><h2>Backup locale</h2><label>Cartella del backup sul server <input id="backup-path" required placeholder="/percorso/backup"></label>
-          <div class="row"><button value="create">Crea e verifica</button><button value="verify">Verifica esistente</button></div><output id="local-result"></output></form>
-        <form id="schedule-form" class="panel policy-form"><h2>Backup cifrato fuori dal server</h2>
-          <label>Cartella remota esistente <input id="backup-dest" required placeholder="utente@host:/backup/loglem"></label>
-          <label>Impronta completa della chiave pubblica OpenPGP <input id="backup-key" required></label>
-          <label>Intervallo in ore <input id="backup-hours" type="number" min="1" max="8760" value="24" required></label>
-          <label class="checkbox"><input type="checkbox" id="backup-selected"> Solo le classi selezionate</label>
-          <p>Il servizio usa GPG, tar e rsync via SSH. Importa la chiave pubblica nel portachiavi del servizio e configura l’accesso SSH al server di destinazione.</p>
-          <div class="row"><button>Attiva pianificazione</button><button type="button" id="stop-backup">Disattiva</button><button type="button" id="send-backup">Esegui ora</button><button type="button" id="backup-refresh">Aggiorna esito</button></div>
+        <form id="proof-form" class="panel policy-form"><h2 data-i18n="system.proof_title">Seals &amp; timestamps</h2><label><span data-i18n="privacy.source">Source</span> <select id="proof-source" required></select></label>
+          <label class="checkbox"><input type="checkbox" id="proof-on"> <span data-i18n="system.proof_on">Seal completed days</span></label>
+          <label><span data-i18n="system.proof_tsa">RFC 3161 authority (optional)</span> <input type="url" id="proof-tsa" placeholder="https://…"></label>
+          <div class="row"><button data-i18n="system.proof_save" data-i18n-title="tooltip.save">Save proof mode</button><button type="button" id="verify-proof" data-i18n="system.proof_verify" data-i18n-title="tooltip.verify">Verify chain and hashes</button></div><pre id="proof-report"></pre></form>
+        <form id="alert-form" class="panel policy-form"><h2 data-i18n="system.alerts_title">Alert rules</h2><div id="alert-list"></div>
+          <label><span data-i18n="system.alerts_name">Rule name</span> <input required id="alert-name" pattern="[A-Za-z0-9_\-]+"></label>
+          <label><span data-i18n="system.alerts_kind">Type</span> <select id="alert-kind"><option value="pattern" data-i18n="system.alerts_pattern">Text occurrences</option><option value="archive_size" data-i18n="system.alerts_size">Archive size</option><option value="free_space" data-i18n="system.alerts_space">Free disk space</option></select></label>
+          <label><span data-i18n="privacy.source">Source</span> <select id="alert-source"></select></label>
+          <label id="alert-text-label"><span data-i18n="system.alerts_text">Text</span> <input id="alert-text" required></label>
+          <label><span id="alert-threshold" data-i18n="system.alerts_threshold_count">Number of occurrences</span><input id="alert-value" type="number" min="1" value="1" required></label>
+          <label id="alert-time-label"><span data-i18n="system.alerts_window">Window in minutes</span> <input id="alert-minutes" type="number" min="1" value="10" required></label><button data-i18n="system.alerts_save" data-i18n-title="tooltip.save">Save alert</button></form>
+        <form id="local-backup" class="panel policy-form"><h2 data-i18n="system.local_backup_title">Local backup</h2><label><span data-i18n="system.local_backup_path">Backup folder on server</span> <input id="backup-path" required data-i18n-placeholder="system.local_backup_placeholder" placeholder="/path/to/backup"></label>
+          <div class="row"><button value="create" data-i18n="system.local_backup_create" data-i18n-title="tooltip.backup">Create and verify</button><button value="verify" data-i18n="system.local_backup_verify" data-i18n-title="tooltip.backup_verify">Verify existing</button></div><output id="local-result"></output></form>
+        <form id="schedule-form" class="panel policy-form"><h2 data-i18n="system.remote_backup_title">Encrypted off-server backup</h2>
+          <label><span data-i18n="system.remote_backup_dest">Existing remote folder</span> <input id="backup-dest" required data-i18n-placeholder="system.remote_backup_dest_placeholder" placeholder="user@host:/backup/loglem"></label>
+          <label><span data-i18n="system.remote_backup_key">Full OpenPGP public key fingerprint</span> <input id="backup-key" required></label>
+          <label><span data-i18n="system.remote_backup_hours">Interval in hours</span> <input id="backup-hours" type="number" min="1" max="8760" value="24" required></label>
+          <label class="checkbox"><input type="checkbox" id="backup-selected"> <span data-i18n="system.remote_backup_selected">Selected classes only</span></label>
+          <p data-i18n="system.remote_backup_desc">The service uses GPG, tar, and rsync over SSH. Import the public key into the service keyring and configure SSH access to the destination server.</p>
+          <div class="row"><button data-i18n="system.remote_backup_enable" data-i18n-title="tooltip.save">Enable schedule</button><button type="button" id="stop-backup" data-i18n="system.remote_backup_disable" data-i18n-title="tooltip.remote_off">Disable</button><button type="button" id="send-backup" data-i18n="system.remote_backup_now" data-i18n-title="tooltip.remote">Run now</button><button type="button" id="backup-refresh" data-i18n="system.remote_backup_refresh" data-i18n-title="tooltip.refresh">Refresh status</button></div>
           <output id="backup-status"></output></form>
         <div class="panel">
-          <h2>Aggiornamenti</h2>
-          <p class="muted">
-            Loglem scarica solo versioni firmate dall'editore configurato, le verifica e si
-            riavvia da solo. Puoi chiudere la pagina: l'aggiornamento continua.
+          <h2 data-i18n="system.updates_title">Updates</h2>
+          <p class="muted" data-i18n="system.updates_desc">
+            Loglem only downloads releases signed by the configured publisher, verifies them, and restarts automatically. You can close this page while updating.
           </p>
           <p id="update-status" class="path"></p>
           <div class="row">
-            <button id="update-check" type="button">Controlla</button>
-            <button id="update-install" type="button" class="primary" hidden>Installa la nuova versione</button>
+            <button id="update-check" type="button" data-i18n="system.updates_check" data-i18n-title="tooltip.update">Check</button>
+            <button id="update-install" type="button" class="primary" hidden data-i18n="system.updates_install" data-i18n-title="tooltip.update_install">Install new version</button>
           </div>
         </div>
         <div class="panel system-panel">
-          <h2>Impostazioni</h2>
-          <p class="muted">
-            Sorgenti, durate e regole in un file, per spostarle su un altro server. Utenti e
-            password non vengono esportati e non vengono sostituiti dall'importazione.
+          <h2 data-i18n="system.config_title">Settings</h2>
+          <p class="muted" data-i18n="system.config_desc">
+            Sources, retentions, and rules in one file to move them to another server. Users and passwords are not exported and are not overwritten on import.
           </p>
           <div class="row">
-            <button id="config-export" type="button">Scarica le impostazioni</button>
-            <label class="button" for="config-file">Importa da file…</label>
+            <button id="config-export" type="button" data-i18n="system.config_export" data-i18n-title="tooltip.config_export">Download settings</button>
+            <label class="button" for="config-file" data-i18n="system.config_import">Import from file…</label>
             <input id="config-file" type="file" accept="application/json,.json" hidden />
           </div>
         </div>
@@ -745,33 +739,32 @@
       <section id="view-diagnostics" data-view="diagnostics" hidden>
         <div class="panel">
           <div class="section-heading">
-            <h2>Problemi registrati da Loglem</h2>
-            <button id="reload-diagnostics">↻ Aggiorna</button>
+            <h2 data-i18n="diagnostics.title">Problems recorded by Loglem</h2>
+            <button id="reload-diagnostics" data-i18n="common.refresh" data-i18n-title="tooltip.refresh">↻ Refresh</button>
           </div>
-          <p class="muted">
-            Se chiedi aiuto a qualcuno, mostragli il dettaglio di un problema (clicca sulla riga).
-            Restano salvati anche dopo un riavvio.
+          <p class="muted" data-i18n="diagnostics.desc">
+            If you ask for help, share the details of a problem (click the row). Problems remain saved after a restart.
           </p>
           <p id="diagnostic-path" class="path"></p>
           <div id="diagnostic-list"></div>
         </div>
       </section>
 
-      <footer>Loglem · <span id="footer-status">Connessione…</span></footer>
+      <footer>Loglem · <span id="footer-status" data-i18n="sidebar.connecting">Connecting…</span></footer>
     </main>
     <dialog id="storage-dialog">
-      <h2>Scegli una cartella</h2>
-      <label for="storage-browser-path">Percorso</label>
+      <h2 data-i18n="dialog.storage.title">Choose a folder</h2>
+      <label for="storage-browser-path" data-i18n="dialog.storage.path">Path</label>
       <div class="row">
         <input id="storage-browser-path" class="grow" />
-        <button id="storage-browser-open" type="button">Apri</button>
-        <button id="storage-browser-parent" type="button">↑ Su</button>
+        <button id="storage-browser-open" type="button" data-i18n="common.open" data-i18n-title="tooltip.browse">Open</button>
+        <button id="storage-browser-parent" type="button" data-i18n="common.up" data-i18n-title="tooltip.up">↑ Up</button>
       </div>
       <p id="storage-browser-error" role="status"></p>
       <div id="storage-browser-items" class="folder-list"></div>
       <div class="wizard-actions">
-        <button id="storage-browser-cancel" type="button">Annulla</button>
-        <button id="storage-browser-use" class="primary" type="button">Usa questa cartella</button>
+        <button id="storage-browser-cancel" type="button" data-i18n="common.cancel" data-i18n-title="tooltip.cancel">Cancel</button>
+        <button id="storage-browser-use" class="primary" type="button" data-i18n="dialog.storage.use" data-i18n-title="tooltip.folder">Use this folder</button>
       </div>
     </dialog>
 

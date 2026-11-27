@@ -49,6 +49,8 @@ pub fn private_file(path: &Path) -> Result<File> {
 pub fn sync_dir(path: &Path) -> Result<()> {
     #[cfg(unix)]
     File::open(path)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = path;
     Ok(())
 }
 
@@ -208,4 +210,59 @@ pub fn human_duration(nanos: i64) -> String {
             plural(h, "ora", "ore")
         ),
     }
+}
+
+/// Nome dell'utente del terminale: `USER` su Linux e macOS, `USERNAME` su Windows.
+pub fn current_user() -> Option<String> {
+    ["USER", "USERNAME"]
+        .iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|value| !value.is_empty())
+}
+
+/// Identità di un file su Windows: numero di serie del volume e indice del file. Due nomi
+/// dello stesso file (hard link) hanno la stessa identità, come dispositivo e inode su Unix.
+#[cfg(windows)]
+pub fn windows_file_id(path: &Path) -> Option<String> {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+
+    #[repr(C)]
+    struct ByHandleFileInformation {
+        attributes: u32,
+        created: [u32; 2],
+        accessed: [u32; 2],
+        written: [u32; 2],
+        volume_serial: u32,
+        size_high: u32,
+        size_low: u32,
+        links: u32,
+        index_high: u32,
+        index_low: u32,
+    }
+    extern "system" {
+        fn GetFileInformationByHandle(
+            file: *mut std::ffi::c_void,
+            information: *mut ByHandleFileInformation,
+        ) -> i32;
+    }
+
+    // Condivisione completa: non blocca il programma che scrive il log.
+    let file = OpenOptions::new()
+        .read(true)
+        .share_mode(0x1 | 0x2 | 0x4)
+        .open(path)
+        .ok()?;
+    let mut info = std::mem::MaybeUninit::<ByHandleFileInformation>::zeroed();
+    // SAFETY: l'handle appartiene a `file`, ancora aperto; `info` ha il layout della struttura
+    // BY_HANDLE_FILE_INFORMATION di Windows e la chiamata la riempie per intero.
+    let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) };
+    if ok == 0 {
+        return None;
+    }
+    // SAFETY: la chiamata è riuscita, quindi la struttura è inizializzata.
+    let info = unsafe { info.assume_init() };
+    Some(format!(
+        "{:x}:{:x}{:08x}",
+        info.volume_serial, info.index_high, info.index_low
+    ))
 }

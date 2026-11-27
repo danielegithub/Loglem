@@ -1484,3 +1484,13 @@ dialog button, dialog select { margin: .35rem .2rem .35rem 0; }
 .source-rule-card summary { cursor: pointer; }
 .rule-details > div { margin: .8rem 0; }
 .rule-details code { white-space: normal; overflow-wrap: anywhere; }
+
+/* Multilingua: selettore nella sidebar, login e finestra di scelta iniziale */
+.lang-box { margin: 12px 0 0 18px; display: flex; align-items: center; gap: 8px; }
+.lang-box label { margin: 0; font-size: 11px; color: #8ba7b3; font-weight: 500; }
+.lang-box select { width: auto; min-width: 110px; padding: 4px 8px; font-size: 12px; border-radius: 6px; background: #203d47; color: #e6f2f5; border: 1px solid #355864; }
+.login-lang { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.login-lang select { width: auto; padding: 4px 8px; font-size: 13px; }
+.lang-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 18px; }
+.lang-choice { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border, #cbd5df); background: transparent; cursor: pointer; font-weight: 550; text-align: center; }
+.lang-choice.selected { border-color: var(--accent, #087f68); background: rgb(8 127 104 / 12%); color: var(--accent, #087f68); }

@@ -144,6 +144,7 @@ fn catalog(language: &str) -> Value {
     let text = LANGUAGES
         .iter()
         .find(|(code, _)| *code == language)
+        .or_else(|| LANGUAGES.iter().find(|(code, _)| *code == "en"))
         .or_else(|| LANGUAGES.iter().find(|(code, _)| *code == DEFAULT_LANGUAGE))
         .map(|(_, text)| *text)
         .unwrap_or_default();

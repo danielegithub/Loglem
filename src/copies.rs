@@ -74,6 +74,10 @@ pub(crate) fn file_key(path: &Path, meta: &fs::Metadata) -> String {
     #[cfg(not(unix))]
     {
         let _ = meta;
+        #[cfg(windows)]
+        if let Some(id) = crate::util::windows_file_id(path) {
+            return id;
+        }
         path.canonicalize()
             .unwrap_or_else(|_| path.into())
             .to_string_lossy()

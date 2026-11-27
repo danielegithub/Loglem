@@ -363,15 +363,21 @@ fn notify(command: &str, problems: &[Problem]) {
             .join("\n")
     };
     #[cfg(unix)]
-    let mut process = Command::new("sh");
-    #[cfg(unix)]
-    process.arg("-c");
+    let mut process = {
+        let mut process = Command::new("sh");
+        process.arg("-c").arg(command);
+        process
+    };
+    // `cmd` non capisce le virgolette protette con la barra rovesciata che Rust aggiunge:
+    // il comando va passato com'è, dentro una coppia di virgolette che `/S` toglie.
     #[cfg(windows)]
-    let mut process = Command::new("cmd");
-    #[cfg(windows)]
-    process.arg("/C");
+    let mut process = {
+        use std::os::windows::process::CommandExt;
+        let mut process = Command::new("cmd");
+        process.args(["/S", "/C"]).raw_arg(format!("\"{command}\""));
+        process
+    };
     process
-        .arg(command)
         .env("LOGLEM_ALERTS", summary)
         .env("LOGLEM_ALERT_COUNT", problems.len().to_string());
     std::thread::spawn(move || {
