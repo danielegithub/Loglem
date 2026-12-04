@@ -1,6 +1,6 @@
 name: Release
 
-# A ogni push su main costruisce Linux (.deb, .rpm, .tar.gz), Windows (installatore classico)
+# A ogni push su main costruisce Linux (.deb, .rpm, .tar.gz)
 # e pubblica una release con il numero successivo: 0.1.0, 0.1.1, 0.1.2…
 # Le prime due cifre vengono da Cargo.toml (per passare a 0.2 si cambia lì); l'ultima la
 # calcola il workflow dai tag già esistenti. Per saltare una release scrivi [skip release]
@@ -27,7 +27,6 @@ jobs:
     outputs:
       version: ${{ steps.next.outputs.version }}
       sign: ${{ steps.keys.outputs.sign }}
-      win_sign: ${{ steps.keys.outputs.win_sign }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,7 +46,6 @@ jobs:
         env:
           LOGLEM_RELEASE_PRIVATE_KEY: ${{ secrets.LOGLEM_RELEASE_PRIVATE_KEY }}
           LOGLEM_UPDATE_PUBLIC_KEY: ${{ vars.LOGLEM_UPDATE_PUBLIC_KEY }}
-          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
         run: |
           if [ -n "$LOGLEM_RELEASE_PRIVATE_KEY" ] && [ -n "$LOGLEM_UPDATE_PUBLIC_KEY" ]; then
             test "$(printf '%s' "$LOGLEM_UPDATE_PUBLIC_KEY" | base64 --decode | wc -c)" -eq 32
@@ -56,17 +54,11 @@ jobs:
             echo "No update signing key: the release is published without manifest.json and manifest.sig."
             echo "sign=false" >> "$GITHUB_OUTPUT"
           fi
-          if [ -n "$WINDOWS_CERT_PFX_BASE64" ]; then
-            echo "win_sign=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No Windows certificate: the installer is not signed."
-            echo "win_sign=false" >> "$GITHUB_OUTPUT"
-          fi
 
   linux:
     needs: version
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - runner: ubuntu-24.04
@@ -77,14 +69,20 @@ jobs:
     # Rocky Linux 9 ha glibc 2.34: il programma compilato qui gira anche su Debian 12,
     # Ubuntu 22.04 e RHEL 9, non solo sulle distribuzioni più recenti.
     container: rockylinux:9
+    defaults:
+      run:
+        shell: /bin/bash --noprofile --norc -eo pipefail {0}
     timeout-minutes: 40
     env:
       VERSION: ${{ needs.version.outputs.version }}
       LOGLEM_RELEASE_REPO: ${{ github.repository }}
       LOGLEM_TARGET: ${{ matrix.target }}
+      CARGO_HOME: /opt/loglem-cargo
+      RUSTUP_HOME: /opt/loglem-rustup
+      PATH: /opt/loglem-cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     steps:
       - name: Build tools
-        run: dnf -y install gcc make git tar gzip findutils binutils which
+        run: dnf -y install gcc make git tar gzip findutils binutils which curl
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -92,8 +90,9 @@ jobs:
         run: sh .github/scripts/set_version.sh "$VERSION"
       - name: Rust toolchain
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
+          cargo --version
+          rustc --version
       - name: Update public key
         if: needs.version.outputs.sign == 'true'
         env:
@@ -157,74 +156,8 @@ jobs:
           path: target/packages/*
           if-no-files-found: error
 
-  windows:
-    needs: version
-    runs-on: windows-latest
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Set the version
-        run: sh .github/scripts/set_version.sh "$VERSION"
-      - name: Rust toolchain
-        run: |
-          rustup toolchain install stable --profile minimal
-          rustup default stable
-      - name: Test and build
-        run: |
-          cargo test --locked
-          cargo build --locked --release
-          target/release/loglem.exe self-check
-      - name: Sign loglem.exe
-        if: needs.version.outputs.win_sign == 'true'
-        shell: pwsh
-        env:
-          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-        run: .github/windows/sign.ps1 target/release/loglem.exe
-      - name: Inno Setup
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
-          & $iscc "/DMyAppVersion=$env:VERSION" ".github\windows\loglem.iss"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Sign the installer
-        if: needs.version.outputs.win_sign == 'true'
-        shell: pwsh
-        env:
-          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-        run: .github/windows/sign.ps1 "target/installer/Loglem-Setup-$env:VERSION-x64.exe"
-      - name: Try the installer (install, run, uninstall)
-        shell: pwsh
-        run: |
-          $setup = "target\installer\Loglem-Setup-$env:VERSION-x64.exe"
-          $dir = Join-Path $env:RUNNER_TEMP "loglem install"
-          Start-Process -Wait -FilePath $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=addpath", "/DIR=`"$dir`""
-          & "$dir\loglem.exe" self-check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Start-Process -Wait -FilePath "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES"
-          if (Test-Path "$dir\loglem.exe") { throw "The uninstaller left loglem.exe behind" }
-      - name: Assets
-        run: |
-          mkdir -p target/release-assets
-          cp "target/installer/Loglem-Setup-$VERSION-x64.exe" target/release-assets/
-          cp target/release/loglem.exe target/release-assets/loglem-x86_64-pc-windows-msvc.exe
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-windows
-          path: target/release-assets/*
-          if-no-files-found: error
-
   publish:
-    needs: [version, linux, packages, windows]
+    needs: [version, linux, packages]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -240,11 +173,6 @@ jobs:
           pattern: release-*
           path: target/release-assets
           merge-multiple: true
-      - name: Winget manifests
-        run: |
-          sha=$(sha256sum "target/release-assets/Loglem-Setup-$VERSION-x64.exe" | cut -d ' ' -f 1 | tr 'a-z' 'A-Z')
-          sh .github/scripts/winget.sh "$VERSION" "$sha" "$GITHUB_REPOSITORY" target/winget
-          (cd target/winget && zip -q "$GITHUB_WORKSPACE/target/release-assets/winget-manifests-$VERSION.zip" ./*.yaml)
       - name: Sign the update manifest
         if: needs.version.outputs.sign == 'true'
         env:
