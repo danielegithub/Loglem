@@ -1146,12 +1146,13 @@ async function showUpdateStatus() {
 
 $('update-check').addEventListener('click', () =>
   perform($('update-check'), async () => {
-    const { installed, latest } = await api('update-check');
-    const newer = latest !== installed;
+    const { installed, latest, newer, url, installer_configured } = await api('update-check');
     $('update-status').textContent = newer
       ? t('system.updates_available', { latest, installed })
       : t('system.updates_latest', { installed });
-    $('update-install').hidden = !newer;
+    $('update-install').hidden = !newer || !installer_configured;
+    $('update-download').href = url;
+    $('update-download').hidden = !newer;
   }),
 );
 

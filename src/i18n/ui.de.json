@@ -744,7 +744,8 @@
   "system.remote_backup_refresh": "Status aktualisieren",
 
   "system.updates_title": "Updates",
-  "system.updates_desc": "Loglem lädt nur signierte Versionen des konfigurierten Herausgebers, prüft sie und startet automatisch neu. Du kannst die Seite schließen.",
+  "system.updates_desc": "Prüfe GitHub auf neue Versionen und lade das Paket herunter. Die integrierte Installation erfordert eine signierte Version und die Berechtigung, die Programmdatei zu ersetzen.",
+  "system.updates_download": "Version herunterladen",
   "system.updates_check": "Prüfen",
   "system.updates_install": "Neue Version installieren",
   "system.updates_installed": "Installierte Version: {version} · {status}",

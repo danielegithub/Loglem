@@ -47,8 +47,8 @@ pub fn target() -> Result<&'static str> {
     }
 }
 
-pub fn validate_settings(settings: &UpdateSettings) -> Result<()> {
-    let parts: Vec<_> = settings.repository.split('/').collect();
+fn validate_repository(repository: &str) -> Result<()> {
+    let parts: Vec<_> = repository.split('/').collect();
     if parts.len() != 2
         || parts.iter().any(|p| {
             p.is_empty()
@@ -61,6 +61,11 @@ pub fn validate_settings(settings: &UpdateSettings) -> Result<()> {
     {
         bail!("Repository must be owner/name");
     }
+    Ok(())
+}
+
+pub fn validate_settings(settings: &UpdateSettings) -> Result<()> {
+    validate_repository(&settings.repository)?;
     let bytes = STANDARD
         .decode(&settings.public_key)
         .context("Invalid base64 update public key")?;
@@ -136,6 +141,73 @@ fn fetch(url: &str, max: u64) -> Result<Vec<u8>> {
     let mut data = Vec::new();
     crate::http::transfer(url, &[], None, max, &mut data)?;
     Ok(data)
+}
+
+/// Public release information used for discovery. Installation still verifies a signed manifest.
+#[derive(Debug, Serialize)]
+pub struct Release {
+    pub version: String,
+    pub url: String,
+    pub newer: bool,
+}
+
+#[derive(Deserialize)]
+struct GithubRelease {
+    tag_name: String,
+    draft: bool,
+    prerelease: bool,
+}
+
+fn release_info(bytes: &[u8], repository: &str, installed: &str) -> Result<Release> {
+    let release: GithubRelease = serde_json::from_slice(bytes)?;
+    anyhow::ensure!(
+        !release.draft && !release.prerelease,
+        "Expected a published stable release"
+    );
+    let version = semver::Version::parse(
+        release
+            .tag_name
+            .strip_prefix('v')
+            .unwrap_or(&release.tag_name),
+    )?;
+    anyhow::ensure!(
+        version.pre.is_empty() && version.build.is_empty(),
+        "Expected a stable version tag"
+    );
+    Ok(Release {
+        newer: version > semver::Version::parse(installed)?,
+        version: version.to_string(),
+        url: format!(
+            "https://github.com/{repository}/releases/tag/{}",
+            release.tag_name
+        ),
+    })
+}
+
+pub fn latest_release(dir: &Path) -> Result<Release> {
+    let repository = config::load(dir)?
+        .updates
+        .map(|settings| settings.repository)
+        .unwrap_or_else(|| {
+            option_env!("LOGLEM_RELEASE_REPO")
+                .filter(|repo| !repo.is_empty())
+                .unwrap_or("danielegithub/Loglem")
+                .to_owned()
+        });
+    validate_repository(&repository)?;
+    let mut bytes = Vec::new();
+    crate::http::transfer(
+        &format!("https://api.github.com/repos/{repository}/releases/latest"),
+        &[
+            ("Accept", "application/vnd.github+json"),
+            ("User-Agent", "Loglem"),
+        ],
+        None,
+        1024 * 1024,
+        &mut bytes,
+    )
+    .context("Cannot check GitHub releases")?;
+    release_info(&bytes, &repository, VERSION)
 }
 
 pub fn check(dir: &Path) -> Result<Manifest> {
@@ -325,4 +397,38 @@ fn apply_inner(dir: &Path, stage: &Path) -> Result<()> {
     )?;
     fs::remove_dir_all(&stage)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn public_releases_need_no_signature_and_compare_versions() {
+        let bytes = br#"{"tag_name":"v0.2.0","draft":false,"prerelease":false}"#;
+        let release = release_info(bytes, "owner/project", "0.1.0").unwrap();
+        assert!(release.newer);
+        assert_eq!(
+            release.url,
+            "https://github.com/owner/project/releases/tag/v0.2.0"
+        );
+        assert!(!release_info(bytes, "owner/project", "0.2.0").unwrap().newer);
+        assert!(
+            !release_info(bytes, "owner/project", "0.10.0")
+                .unwrap()
+                .newer
+        );
+    }
+
+    #[test]
+    fn invalid_or_unpublished_release_is_rejected() {
+        for bytes in [
+            r#"{"tag_name":"v0.2.0","draft":true,"prerelease":false}"#,
+            r#"{"tag_name":"v0.2.0-beta.1","draft":false,"prerelease":true}"#,
+            r#"{"tag_name":"../bad","draft":false,"prerelease":false}"#,
+        ] {
+            assert!(release_info(bytes.as_bytes(), "owner/project", "0.1.0").is_err());
+        }
+        assert!(validate_repository("owner/project?redirect=other").is_err());
+    }
 }

@@ -1902,13 +1902,14 @@ fn update_menu(dir: &Path) -> Result<()> {
     };
     match choice {
         0 => {
-            let manifest = crate::update::check(dir)?;
+            let release = crate::update::latest_release(dir)?;
             page(
                 "Aggiornamenti",
                 &format!(
-                    "Versione installata: {}\nUltima versione firmata: {}",
+                    "Versione installata: {}\nUltima versione su GitHub: {}\nScarica: {}",
                     crate::VERSION,
-                    manifest.version
+                    release.version,
+                        release.url
                 ),
             )
         }

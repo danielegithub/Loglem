@@ -744,7 +744,8 @@
   "system.remote_backup_refresh": "Refresh status",
 
   "system.updates_title": "Updates",
-  "system.updates_desc": "Loglem only downloads releases signed by the configured publisher, verifies them, and restarts automatically. You can close this page while updating.",
+  "system.updates_desc": "Check GitHub for new releases and download the installer. Integrated installation requires a signed release and permission to replace the executable.",
+  "system.updates_download": "Download release",
   "system.updates_check": "Check",
   "system.updates_install": "Install new version",
   "system.updates_installed": "Installed version: {version} · {status}",

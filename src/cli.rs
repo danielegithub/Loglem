@@ -1367,11 +1367,12 @@ pub fn execute(dir: &std::path::Path, action: Action) -> Result<()> {
                     Ok(())
                 })?,
                 UpdateAction::Check => {
-                    let manifest = update::check(dir)?;
+                    let release = update::latest_release(dir)?;
                     println!(
-                        "Installed: {}\nLatest signed release: {}",
+                        "Installed: {}\nLatest GitHub release: {}\nDownload: {}",
                         crate::VERSION,
-                        manifest.version
+                        release.version,
+                        release.url
                     );
                 }
                 UpdateAction::Install => {

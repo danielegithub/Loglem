@@ -1295,8 +1295,10 @@ fn api(route: &str, app: &App, body: Value) -> Result<Value> {
             Ok(json!({ "found": found }))
         }
         "/api/update-check" => {
-            let manifest = crate::update::check(dir)?;
-            Ok(json!({"installed": crate::VERSION, "latest": manifest.version}))
+            let release = crate::update::latest_release(dir)?;
+            Ok(
+                json!({"installed": crate::VERSION, "latest": release.version, "newer": release.newer, "url": release.url, "installer_configured": crate::update::settings(dir).is_ok()}),
+            )
         }
         "/api/update-install" => {
             // Scaricare può richiedere tempo: si lavora in background e la pagina legge lo stato.

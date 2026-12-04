@@ -714,11 +714,12 @@
         <div class="panel">
           <h2 data-i18n="system.updates_title">Updates</h2>
           <p class="muted" data-i18n="system.updates_desc">
-            Loglem only downloads releases signed by the configured publisher, verifies them, and restarts automatically. You can close this page while updating.
+            Check GitHub for new releases and download the installer. Integrated installation requires a signed release and permission to replace the executable.
           </p>
           <p id="update-status" class="path"></p>
           <div class="row">
             <button id="update-check" type="button" data-i18n="system.updates_check" data-i18n-title="tooltip.update">Check</button>
+            <a id="update-download" hidden target="_blank" rel="noopener noreferrer" data-i18n="system.updates_download">Download release</a>
             <button id="update-install" type="button" class="primary" hidden data-i18n="system.updates_install" data-i18n-title="tooltip.update_install">Install new version</button>
           </div>
         </div>

@@ -744,7 +744,8 @@
   "system.remote_backup_refresh": "Atualizar estado",
 
   "system.updates_title": "Atualizações",
-  "system.updates_desc": "O Loglem transfere apenas versões assinadas pelo editor configurado, verifica-as e reinicia automaticamente. Pode fechar a página.",
+  "system.updates_desc": "Procure novas versões no GitHub e descarregue o pacote. A instalação integrada requer uma versão assinada e permissão para substituir o executável.",
+  "system.updates_download": "Descarregar versão",
   "system.updates_check": "Verificar",
   "system.updates_install": "Instalar nova versão",
   "system.updates_installed": "Versão instalada: {version} · {status}",
