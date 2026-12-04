@@ -157,7 +157,7 @@ loglem update check
 loglem update install
 ```
 
-Es werden nur signierte Versionen installiert (Linux). `data/` bleibt erhalten. Das alte Programm bleibt als `loglem.previous`.
+`update check` prüft nur die neueste Version auf GitHub und gibt den Download-Link an; ein Schlüssel ist nicht nötig. `update install` funktioniert unter Linux und nur für Versionen, die ein vertrauenswürdiger Herausgeber signiert hat (`loglem update configure`). Sonst laden Sie das Paket über den Link herunter und installieren es von Hand. `data/` bleibt erhalten. Das alte Programm bleibt als `loglem.previous`.
 
 ## 11. In einem Container
 

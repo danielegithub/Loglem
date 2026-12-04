@@ -1909,7 +1909,7 @@ fn update_menu(dir: &Path) -> Result<()> {
                     "Versione installata: {}\nUltima versione su GitHub: {}\nScarica: {}",
                     crate::VERSION,
                     release.version,
-                        release.url
+                    release.url
                 ),
             )
         }

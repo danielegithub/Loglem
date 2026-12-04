@@ -46,5 +46,5 @@
 | `service install [--start] / uninstall / start / stop / status` | Service: systemd on Linux, launchd on macOS. |
 | `access user-add / user-remove / user-list / address / proxy` | Other computers: users, address, reverse proxy. |
 | `config export / import / poll / web-port` | Settings. |
-| `update check / install / status / configure` | Signed updates (Linux). |
+| `update check / install / status / configure` | Check GitHub for a new release; install signed releases (Linux). |
 | `diagnostics`, `self-check`, `init` | Loglem's own errors, a quick test, an empty configuration. |

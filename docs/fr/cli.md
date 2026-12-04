@@ -46,5 +46,5 @@
 | `service install [--start] / uninstall / start / stop / status` | Service : systemd sous Linux, launchd sous macOS. |
 | `access user-add / user-remove / user-list / address / proxy` | Autres ordinateurs : utilisateurs, adresse, reverse proxy. |
 | `config export / import / poll / web-port` | Réglages. |
-| `update check / install / status / configure` | Mises à jour signées (Linux). |
+| `update check / install / status / configure` | Cherche une nouvelle version sur GitHub ; installe les versions signées (Linux). |
 | `diagnostics`, `self-check`, `init` | Erreurs de Loglem, un test rapide, une configuration vide. |
