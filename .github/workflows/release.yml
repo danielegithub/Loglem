@@ -82,7 +82,7 @@ jobs:
       PATH: /opt/loglem-cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     steps:
       - name: Build tools
-        run: dnf -y install gcc make git tar gzip findutils binutils which curl
+        run: dnf -y install gcc make git tar gzip findutils binutils which curl-minimal
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
